@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finals HQ</title>
+<meta name="claude:search" content="An interactive study planner for a Business Informatics student's winter finals: a day-by-day plan weighted by lecture size, progress bars per course, an exam calendar with countdowns, and practice questions in each exam's style. Purple-to-blue gradient dashboard with rounded buttons, tabs for today, plan, calendar, practice and course weights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ff,#0b0a1f);--card:light-dark(#ffffff,#15133a);--card2:light-dark(#ece9ff,#1d1a4a);--ink:light-dark(#1b1640,#ecebff);--mute:light-dark(#5d5888,#a9a6d6);--line:light-dark(#dcd7fb,#2b2766);--g1:#7c3aed;--g2:#2563eb;--acc:#22d3ee;--ok:light-dark(#0f9f6e,#34d399);--bad:light-dark(#d62b5c,#fb7185)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px;color:inherit}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:linear-gradient(125deg,#4c1d95 0%,#6d28d9 30%,#3b5bdb 65%,#2563eb 100%);color:#fff;padding:26px 0 30px}
+.hero .top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.hero h1{font-size:clamp(32px,5vw,50px)}
+.hero p{margin:6px 0 0;color:#e2dcff;max-width:62ch}
+.next{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:14px 18px;min-width:250px}
+.next b{display:block;font:700 30px/1.1 "Space Grotesk",sans-serif}
+.next small{color:#e2dcff}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin-top:20px}
+.pb{background:rgba(10,8,40,.28);border-radius:18px;padding:10px 14px}
+.pb .h{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.pb .h span:last-child{font-weight:600}
+.trk{height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:6px}
+.trk i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),#a5b4fc);width:0;transition:width .5s}
+.trk.mt i{background:linear-gradient(90deg,#f0abfc,#c4b5fd)}
+.pb .mtl{font-size:12px;color:#d6d0ff;margin-top:6px}
+nav.tabs{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:8px;padding-block:10px;overflow-x:auto}
+nav.tabs a{flex:none;text-decoration:none;color:var(--ink);padding:10px 18px;border-radius:999px;font-weight:600;background:var(--card2)}
+nav.tabs a.on{background:linear-gradient(120deg,var(--g1),var(--g2));color:#fff}
+#sync{margin-left:auto;flex:none;align-self:center;font-size:13px;color:var(--mute)}
+</style>
+<header class="hero">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>Finals HQ · Winter 2026/27</h1>
+    <p>Business Informatics, 7th semester. Six finals and three second-chance midterms between 27 Dec and 12 Jan, planned at about 5 focused hours a day.</p>
+   </div>
+   <div class="next" id="next"><small>Next exam</small><b>…</b><small></small></div>
+  </div>
+  <div class="bars" id="bars"></div>
+ </div>
+</header>
+<nav class="tabs"><div class="wrap">
+ <a href="#today" data-t="today">Today</a><a href="#plan" data-t="plan">Full plan</a><a href="#calendar" data-t="calendar">Calendar</a><a href="#practice" data-t="practice">Practice</a><a href="#courses" data-t="courses">Courses &amp; weights</a>
+ <span id="sync">Progress: this browser</span>
+</div></nav>
+
+<style>
+main{padding:22px 0 60px}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px}
+.dayhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dayhead h2{font-size:clamp(26px,4vw,36px)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.b2{background:var(--card2);font-weight:600}
+.b1{background:linear-gradient(120deg,var(--g1),var(--g2));color:#fff;font-weight:600}
+.load{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:var(--mute);margin:4px 0 16px}
+.load .trk{flex:1 1 160px;max-width:340px;background:var(--card2);margin:0}
+.load .trk i{background:linear-gradient(90deg,var(--g1),var(--g2))}
+.task{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.act{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.chk{background:var(--card2);border:2px solid var(--g1);font-weight:600;font-size:14px;white-space:nowrap;min-width:122px}
+.chk.on{background:linear-gradient(120deg,var(--g1),var(--g2));border-color:transparent;color:#fff}
+.dayall{background:var(--card2);font-weight:600;font-size:14px;min-height:40px}
+@media(max-width:520px){.task{grid-template-columns:minmax(0,1fr)}.act{flex-direction:row;justify-content:space-between;align-items:center}}
+.task.done .tt{text-decoration:line-through;color:var(--mute)}
+.tt{font-weight:600}
+.meta{font-size:13px;color:var(--mute);margin-top:3px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;color:#fff;margin-right:6px;vertical-align:1px}
+.hrs{font:600 15px "Space Grotesk",sans-serif;color:var(--mute);white-space:nowrap}
+.exam{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:18px;margin:10px 0;color:#fff;background:linear-gradient(120deg,#be185d,#7c3aed)}
+.exam b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+.note{background:var(--card2);border-radius:16px;padding:12px 16px;margin-top:12px;font-size:15px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.side h3{font-size:20px;margin-bottom:10px}
+.mini{font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+.mini:first-of-type{border-top:0}
+</style>
+<main class="wrap">
+<section class="view" id="v-today">
+ <div class="grid2">
+  <div class="card" id="todayCard"></div>
+  <div class="side">
+   <div class="card" id="catchup"></div>
+   <div class="card" style="margin-top:18px" id="rules"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.dayrow{margin-bottom:14px}
+.dayrow h3{font-size:19px;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline}
+.dayrow h3 small{font:500 14px Inter,sans-serif;color:var(--mute)}
+.dayrow.today{outline:3px solid var(--acc)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filters button{background:var(--card2);font-weight:600;font-size:14px;min-height:40px}
+.filters button.on{background:linear-gradient(120deg,var(--g1),var(--g2));color:#fff}
+</style>
+<section class="view" id="v-plan">
+ <div class="dayhead"><h2>Full plan, 20 Dec → 12 Jan</h2></div>
+ <p style="margin-top:-6px;color:var(--mute);max-width:75ch">Hours come from each lecture's size and density (slides, worked calculations, problem sets). Each day stays near 5 hours with one main subject and at most one side block, so a slow day can be absorbed by the lighter exam-day mornings.</p>
+ <div id="planList"></div>
+</section>
+
+<style>
+.months{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}
+.cal h3{font-size:22px;margin-bottom:10px}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.cg .wd{font-size:12px;color:var(--mute);font-weight:600}
+.cd{aspect-ratio:1;border-radius:14px;display:grid;place-items:center;font-weight:600;font-size:15px;background:var(--card2);position:relative;padding:0;min-height:0}
+.cd.past{opacity:.45}
+.cd.study::after{content:"";position:absolute;bottom:6px;width:6px;height:6px;border-radius:50%;background:var(--dot,var(--g2))}
+.cd.ex{background:linear-gradient(135deg,#db2777,#7c3aed 60%,#2563eb);color:#fff;box-shadow:0 6px 18px rgba(124,58,237,.35)}
+.cd.td{outline:3px solid var(--acc)}
+.cd.sel{outline:3px solid var(--ink)}
+#calInfo{margin-top:18px}
+.cdl{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.cdl div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 14px;flex:1 1 150px}
+.cdl b{font:700 26px "Space Grotesk",sans-serif;display:block}
+</style>
+<section class="view" id="v-calendar">
+ <div class="dayhead"><h2>Exam calendar</h2></div>
+ <p style="margin-top:-6px;color:var(--mute)">Tap a highlighted day to see which exam it is and when it starts. Dots mark study days, coloured by the day's main subject.</p>
+ <div class="cdl" id="cdl"></div>
+ <div class="months" style="margin-top:18px"><div class="card cal" id="m1"></div><div class="card cal" id="m2"></div></div>
+ <div class="card" id="calInfo"><b>Pick an exam day.</b></div>
+</section>
+
+<style>
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q:first-child{border-top:0}
+.qh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin-bottom:6px}
+.qt{font-weight:500}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opts button{text-align:left;background:var(--card2);border-radius:16px;padding:10px 16px;font-size:15px}
+.opts button.r{background:color-mix(in srgb,var(--ok) 25%,var(--card2));outline:2px solid var(--ok)}
+.opts button.w{background:color-mix(in srgb,var(--bad) 22%,var(--card2));outline:2px solid var(--bad)}
+.ans{display:none;margin-top:10px;background:var(--card2);border-radius:16px;padding:12px 16px;font-size:15px}
+.ans.on{display:block}
+.q table{border-collapse:collapse;margin:8px 0;font-size:14px}
+.q td,.q th{border:1px solid var(--line);padding:4px 9px;text-align:center}
+.self{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.self button{min-height:40px;font-size:14px;font-weight:600;background:var(--card2)}
+.self .g.on{background:var(--ok);color:#fff}.self .m.on{background:var(--bad);color:#fff}
+.score{font:600 15px "Space Grotesk",sans-serif;color:var(--mute)}
+code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:14px}
+</style>
+<section class="view" id="v-practice">
+ <div class="dayhead"><h2>Practice in exam style</h2><span class="score" id="score"></span></div>
+ <div class="filters" id="pc"></div>
+ <div class="filters" id="pk"></div>
+ <div class="card" id="qlist"></div>
+</section>
+
+<style>
+.courses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
+.course h3{font-size:22px}
+.course .code{color:var(--mute);font-size:14px;margin:2px 0 12px}
+.wbar{display:flex;height:34px;border-radius:12px;overflow:hidden;margin:8px 0}
+.wbar span{display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.wl{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:14px;gap:2px 10px}
+.wl b{text-align:right}
+.course dl{margin:12px 0 0;font-size:14px}
+.course dt{font-weight:600;margin-top:8px}
+.course dd{margin:2px 0 0;color:var(--mute)}
+.flag{border-left:4px solid var(--acc);padding:4px 0 4px 12px;margin-top:10px;font-size:14px}
+</style>
+<section class="view" id="v-courses">
+ <div class="dayhead"><h2>Courses, weights &amp; exam formats</h2></div>
+ <p style="margin-top:-6px;color:var(--mute);max-width:75ch">Weights are copied from each course's lecture 1, tutorial 1 or course outline. The final is 40% in every course where the split is known.</p>
+ <div class="courses" id="clist"></div>
+</section>
+</main>
+
+<script>
+{
+const C={
+ is:{n:"Information Security",s:"Info Sec",code:"BINF711",col:"#7c3aed",sc:true,
+  w:[["Final",40],["Midterm",20],["Project",20],["Quizzes (best 2 of 3)",10],["Readings",5],["Wildcard",5]],src:"Lecture 1, slide 15",
+  fin:"Lectures 5–11 + tutorials. Cheat sheet allowed, one paper front and back. Direct MCQs; scenario questions test understanding: identify the data state and the user, and answer only what is asked (a question on encryption is not asking about hashing).",
+  mt:"Lectures 1–4 + Saltzer & Schroeder parts 1 and 3. One-sided cheat sheet. Mid tutorials: skim, one question only came from them.",
+  flag:"The final ends 17:30 and the second-chance midterm starts 18:00 in the same building. Bring both cheat sheets."},
+ dmn:{n:"Data Mining",s:"Data Mining",code:"CSEN911",col:"#2563eb",
+  w:[["Final",40],["Midterm",30],["Lab work",20],["Quizzes",10]],src:"Course outline, page 4",
+  fin:"Lectures 7–11. Comment on correctness (agree → justify, disagree → correct), MCQs, fill in the blanks, problems with a formula sheet, analytical case studies.",
+  flag:"Lecture 11 (cross-validation, ensembles, deep learning) and the last PA with Problem 4 were not in your files."},
+ ob:{n:"Organizational Behavior",s:"OB",code:"HROB502",col:"#c026d3",
+  w:[["Final",40],["Midterm",20],["Project (3 phases)",20],["Classwork",10],["Seminar exercises",5],["Lecture assignments",5]],src:"Lecture 1, assessment slide",
+  fin:"Lectures 6–11: 20 MCQ, 20 T/F, two mini-scenarios, one case study with essay questions.",
+  flag:"Your revision lecture (Lec 12) says the final is comprehensive, covering lectures 1–11. The plan keeps 6–11 as the core and adds a 1.5 h skim of 1–5 on exam morning. Confirm with your TA."},
+ ai:{n:"Artificial Intelligence",s:"AI",code:"CSEN933",col:"#0891b2",sc:true,
+  w:[["Final",40],["Midterm",20],["Project deliverables",20],["Presentations",20]],src:"Lecture 1, slide 2",
+  fin:"Lectures 5–11 + PAs. All formulas given, no code. Expect T/F with justification (can be all true or all false, discuss your answer). The paper usually takes 2 of 3 hours: use the rest to re-check.",
+  mt:"Lectures 2–5 + PAs 2–5. Your past midterm is in Practice with its exact questions.",
+  flag:"Final 14:30–17:30, then second-chance midterm 18:00–20:00. Copy calculator results carefully: a wrong copy cost marks last time."},
+ dgm:{n:"Digital Marketing",s:"Digital Mkt",code:"BINF713",col:"#db2777",sc:true,
+  w:[["Final",40],["Project & assignment",30],["Midterm",20],["Quizzes",10]],src:"Tutorial 1, grade distribution slide",
+  fin:"Lectures 6–11: MCQ, T/F with correction, problem solving, short cases, and the sample questions inside the lecture slides.",
+  mt:"Lectures 1–5. Your midterm asked for two content types for a case, two segmentation types, a customer persona, and a bonus: name the ad type shown on a website.",
+  flag:"The only exam day with an 08:30 start: midterm 08:30–10:30, final 11:00–14:00."},
+ law:{n:"Business Law",s:"Law",code:"LAWS302",col:"#4f46e5",
+  w:null,src:"",
+  fin:"Lectures 7–11, starting after the Limited Liability Company (book: Sole Person Company to the end). MCQ + essay questions.",
+  flag:"The grade split isn't in the book you sent. Send the course outline or lecture 1 and I'll add it."}
+};
+const EX=[
+ {c:"is",k:"Final",d:"2026-12-27",t:"14:30–17:30",s:"14:30"},
+ {c:"is",k:"Second-chance midterm",d:"2026-12-27",t:"18:00–20:00",s:"18:00"},
+ {c:"dmn",k:"Final",d:"2026-12-31",t:"14:30–17:30",s:"14:30"},
+ {c:"ob",k:"Final",d:"2027-01-02",t:"14:30–17:30",s:"14:30"},
+ {c:"ai",k:"Final",d:"2027-01-05",t:"14:30–17:30",s:"14:30"},
+ {c:"ai",k:"Second-chance midterm",d:"2027-01-05",t:"18:00–20:00",s:"18:00"},
+ {c:"dgm",k:"Second-chance midterm",d:"2027-01-10",t:"08:30–10:30",s:"08:30"},
+ {c:"dgm",k:"Final",d:"2027-01-10",t:"11:00–14:00",s:"11:00"},
+ {c:"law",k:"Final",d:"2027-01-12",t:"14:30–17:30",s:"14:30"}
+];
+// [id, course, kind F/M/B, hours, title, basis]
+const P=[
+["2026-12-20","Info Sec kickoff",[
+ ["is-f5","is","F",2,"L5 · Key exchange: trusted server, Needham–Schroeder/Kerberos, Diffie–Hellman (redo p = 23, g = 5), public-key encryption vs signing, hash properties","41 slides · protocols + modular arithmetic"],
+ ["is-f6","is","F",1.75,"L6 · MDC vs MAC vs HMAC, digital certificates, CA / RA / VA","39 slides · definitions that are easy to mix up"],
+ ["ob-f6","ob","F",1,"L6 · Emotions & moods: affect vs emotion vs mood, emotional labor (surface vs deep acting), affective events theory","35 slides · light reading, good as a wind-down"]]],
+["2026-12-21","Info Sec · transit + network",[
+ ["is-f7","is","F",1.75,"L7 · CRL & OCSP stapling, DV/OV/EV, TLS, VPN types, code signing, IPSec AH vs ESP, key-management lifecycle","35 slides · mostly lists"],
+ ["is-t56","is","F",1,"Tutorials 5 (hashes) + 6 (certificate authorities): answer first, then read the solutions","2 tutorials · 5 pages"],
+ ["is-f8","is","F",1.75,"L8 · ARP poisoning + 5 defenses, Smurf, TCP spoofing & RST, SYN flood + SYN cookies, DoS/DDoS (DNS is out of scope)","40 slides · learn as attack → defense pairs"],
+ ["is-t9n","is","F",0.5,"Tutorial 9 · classify attacks as observe / modify / impersonate / replay / disrupt","4 pages"]]],
+["2026-12-22","Info Sec · data in use + AI head start",[
+ ["is-f9","is","F",1.5,"L9 · Data in use: memory dumps, malware, side channels, insiders (RBAC, separation of duties, PAM, MFA), memory encryption (TME/SME vs SEV/TDX), TEE","26 slides · concept-dense"],
+ ["is-f10","is","F",1.75,"L10 · Hardware root of trust, secure boot (PK → KEK → db/dbx), measured boot + PCRs, TPM sealing, HSM","32 slides · two boot types to keep apart"],
+ ["ai-m2","ai","M",2,"Midterm · L2 + PS2: mean, variance, entropy, cross-entropy, Pearson, error rates + significance T (T ≥ 2)","34 slides + 6-page PS · calculator work; starting early keeps AI week achievable"]]],
+["2026-12-23","Info Sec · DLP + Data Mining head start",[
+ ["is-f11","is","F",1.25,"L11 · DLP: discovery, endpoint / network / storage DLP, leakage vs exfiltration vs loss, PII / PHI / PCI / IP, sensitivity tagging","26 slides"],
+ ["is-t89","is","F",1.25,"Tutorial 8 (password hashing, salting, pass-the-hash, bcrypt, Encrypt-then-MAC vs MAC-then-Encrypt, padding oracle) + Tutorial 9 data-in-use","12 pages · the Dr calls this his exam style"],
+ ["dmn-f7","dmn","F",2.5,"L7 · kNN (distance, similarity, choosing k, normalising) + evaluation: confusion matrix, accuracy, precision, recall, specificity, F1, lift, ROC","39 slides · formula-heavy, so start before the Info Sec exam"]]],
+["2026-12-24","Cheat sheet front + midterm part 1",[
+ ["is-cs1","is","F",1.25,"Final cheat sheet, FRONT: L5–L8 (protocols, hash properties, CA entities, IPSec, attack → defense table)","Writing it is the revision"],
+ ["is-m12","is","M",2.25,"Midterm review · L1 + L2 with your midterm cheat sheet: CIA, risk, data lifecycle & states, masking, DAC / MAC / RBAC / ABAC, monitoring","35 + 39 slides · you already summarised these"],
+ ["ai-m3","ai","M",1.5,"Midterm · L3 + PS3: forward pass through softplus networks, solving for a bias","19 slides + 3-page PS"]]],
+["2026-12-25","Midterm crypto day",[
+ ["is-m34","is","M",3,"Midterm review · L3 + L4: classical ciphers & frequency analysis, confusion vs diffusion, DES/AES, ECB / CBC / CFB / OFB / CTR, synchronous vs self-synchronising stream ciphers","47 + 26 + 13 slides · the densest midterm block"],
+ ["is-sal","is","M",1.25,"Saltzer & Schroeder, parts 1 & 3: the 8 design principles with one example each","Reading · parts 1 & 3 only"],
+ ["is-xq","is","M",1,"Extra Questions sheet: custom chaining → derive the DECRYPTION (your missed midterm question), error propagation, self-sync","6 pages · direct hit on your weak spot"]]],
+["2026-12-26","Pre-exam day · Info Sec only",[
+ ["is-cs2","is","F",1.25,"Final cheat sheet, BACK: L9–L11 + tutorial traps (EtM, salting, secure vs measured boot)",""],
+ ["is-pf","is","F",1.5,"Practice tab · Info Sec final scenarios (data state + user + the one control asked)",""],
+ ["is-pm","is","M",1.25,"Practice tab · Info Sec midterm set, timed 45 min",""],
+ ["is-cl","is","F",0.75,"Claude Project drill: upload all Info Sec content, ask for 5 questions in the Dr's style, solve on paper",""]],
+ "Sleep by midnight. Pack both cheat sheets, calculator, ID."],
+["2026-12-27","Exam day",[
+ ["is-x0","is","F",1.5,"Morning: read both cheat sheets once, redo every practice question you marked wrong",""]],
+ "30 minutes between the final and the midterm: eat, drink water, swap to the midterm cheat sheet."],
+["2026-12-28","Data Mining · clustering",[
+ ["dmn-f8a","dmn","F",2,"L8 part A · clustering families (partitioning / hierarchical / density), proximity: nominal, binary symmetric vs asymmetric, Jaccard, Euclidean, Manhattan, Minkowski, Chebyshev, cosine","85 slides (many build-ups) · split in two"],
+ ["dmn-f8b","dmn","F",1.5,"L8 part B · k-means by hand (assign, recompute centroid, repeat), WSS & elbow, silhouette, weaknesses",""],
+ ["ai-m4","ai","M",2,"Midterm · L4 + PS4: backprop, dSSR/db, softplus / sigmoid / ReLU derivatives, chain rule through L, M, N","13 slides + 6-page PS · your past Q4 lives here"]]],
+["2026-12-29","Data Mining · association rules",[
+ ["dmn-f9","dmn","F",2.5,"L9 · Apriori: support, confidence, L1 → C2 → L2 …, pruning, rule generation, combinations vs permutations","52 slides · long worked example"],
+ ["dmn-f7r","dmn","F",0.75,"L7 recap: two confusion matrices + lift from memory",""],
+ ["ob-f7","ob","F",1.75,"L7 · Motivation: Maslow, ERG, Herzberg, X/Y, McClelland, goal-setting & MBO, Vroom, equity, JCM","42 slides · the heaviest OB lecture, so it goes early"]]],
+["2026-12-30","Data Mining · text + practice",[
+ ["dmn-f10","dmn","F",2,"L10 · Sentiment & text mining: tokenisation, n-grams, stopwords, stemming, binarized multinomial Naïve Bayes with +1 / +|V| smoothing","29 slides"],
+ ["dmn-f11","dmn","F",1,"L11 · Cross-validation, ensembles, deep learning (slides not in your files: get them from the CMS)","Placeholder"],
+ ["dmn-pa4","dmn","F",1,"Last PA · Problem 4 (flagged very important). Send me the PA and I'll add it to Practice","Placeholder"],
+ ["dmn-cc","dmn","F",1.5,"Practice tab · final-style set + your past midterm paper (Past papers filter) as a format drill",""]]],
+["2026-12-31","Exam day",[
+ ["dmn-x0","dmn","F",2,"Morning: the Practice problem set under time (kNN, metrics, k-means, Apriori, Naïve Bayes)",""],
+ ["ob-f8","ob","F",1,"Evening, light: OB L8 · Groups: Tuckman vs punctuated equilibrium, roles, norms, social loafing, groupthink vs groupshift","32 slides"]]],
+["2027-01-01","OB day",[
+ ["ob-f9","ob","F",1.25,"L9 · Communication: process & noise, directions, oral / written / nonverbal, chain / wheel / all-channel, grapevine, barriers, Hofstede","38 slides"],
+ ["ob-f10","ob","F",1.5,"L10 · Leadership: traits, Ohio State / Michigan / Grid, Fiedler, SLT, path-goal, trust types, transactional vs transformational","35 slides"],
+ ["ob-f11","ob","F",1.25,"L11 · Change & stress: Lewin, Kotter, overt vs covert resistance, tactics, challenge vs hindrance stressors, consequences, management","42 slides"],
+ ["ob-rev","ob","F",0.5,"Revision lecture 12: one-page summary of 6–11","17 slides"],
+ ["ob-p","ob","F",1.5,"Practice tab · OB MCQ + T/F + mini-scenarios + case essay, timed",""]]],
+["2027-01-02","Exam day",[
+ ["ob-pre","ob","F",1.5,"Morning: skim lectures 1–5 (the revision slide says the final covers 1–11)","Insurance block"],
+ ["ob-x0","ob","F",0.5,"Flash pass over the OB questions you marked wrong",""],
+ ["ai-f5","ai","B",1.25,"Evening, light: AI L5 + PS5 · Markov model from data, r_ij(n) table (counts for the final and the midterm)","24 slides + 3-page PS"]]],
+["2027-01-03","AI · Markov to SVM",[
+ ["ai-f6","ai","F",2,"L6 + PS6 · matrix form, Pⁿ → π, HMM (π, A, emissions), path probability","17 slides + 3-page PS"],
+ ["ai-f7","ai","F",2,"L7 + PS7 · SVM update rule iterations (w, b), classify with wx − b","17 slides + 8-page PS · long iterations"],
+ ["ai-f8","ai","F",1.5,"L8 + PS8 · transformations φ, kernel trick, RBF kernel classification, ties → change γ","18 slides"],
+ ["ai-tf","ai","F",0.5,"T/F + justify warm-up (Practice tab)",""]]],
+["2027-01-04","AI · recommenders + LLMs",[
+ ["ai-f9","ai","F",2,"L9 + PS9 · user-based & item-based collaborative filtering: cosine tables, top-2 neighbours, predicted ratings","6-page PS · long tables"],
+ ["ai-f10","ai","F",1.25,"L10 + PS10 · feature dot products → R̂, MSE","2-page PS"],
+ ["ai-f11","ai","F",2,"L11 + PS11 · tokens & context window, embeddings, softmax, cross-entropy, perplexity, attention, tensor shapes, gradient step","18 slides + 3-page PS"],
+ ["ai-cp","ai","F",0.5,"Answer-copy drill: copy 10 calculator results onto paper and re-check every digit (last time's mistake)",""]]],
+["2027-01-05","Exam day",[
+ ["ai-pm","ai","M",1.5,"Morning: redo your past midterm (Practice tab, exact questions) in 60 minutes",""],
+ ["ai-tf2","ai","F",1,"T/F + justify set, final scope",""]],
+ "The paper usually takes 2 of 3 hours: spend the last 30+ minutes re-checking and re-copying answers."],
+["2027-01-06","Digital Mkt midterm 1–3 + Law starts",[
+ ["dgm-m1","dgm","M",1.5,"Midterm · L1: marketing vs advertising, SOSTAC, platforms, research tools, B2C/B2B/C2B/C2C, presence types","38 slides"],
+ ["dgm-m2","dgm","M",1.25,"Midterm · L2: 7Ps remix, brand = CX, Ghosh's framework, OVP, segmentation types","49 slides · many image slides"],
+ ["dgm-m3","dgm","M",1.75,"Midterm · L3 (both parts): situation analysis, 5Ss & RACE, TOPPP SITE, traffic building: SEO, PPC, programmatic & re-marketing, native, online PR, partnerships","18 + 19 slides"],
+ ["law-1","law","F",1,"Law · Sole Person Company: capital, founder's mandate, 5 restrictions, obligatory liquidation (very important)","Book, ~3 pages"]]],
+["2027-01-07","Digital Mkt midterm 4–5",[
+ ["dgm-m4","dgm","M",1.5,"Midterm · L4: content marketing, engagement cycle, B2B funnel, persona (6 steps), content types, display ad formats","73 slides · persona + ad types are exam-proven"],
+ ["dgm-m5","dgm","M",1.5,"Midterm · L5: SEO process, on-page vs off-page, white vs black hat, organic vs paid, 5P search insights","56 slides"],
+ ["dgm-mp","dgm","M",1,"Practice tab · your midterm question types: 2 content types, 2 segmentation types, persona, ad-type bonus",""],
+ ["law-2","law","F",1.5,"Law · Capital companies + JSC: definition, share rules (EGP 1–1,000, bearer ≤ 25%), 10% → 25% → 5 years, ≥ 3 founders, contributions in kind","Book, ~6 pages"]]],
+["2027-01-08","Digital Mkt final 6–8",[
+ ["dgm-f6","dgm","F",1.5,"Final · L6 Email: 3i, Data / Design / Delivery / Discovery, five ways to avoid spam, segmentation, B2B vs B2C send times, metrics","34 slides"],
+ ["dgm-f78","dgm","F",2,"Final · L7–8 SMM: three key players, goal types, platforms, 5-step implementation, B2B vs B2C content, analytics","43 dense slides"],
+ ["dgm-calc","dgm","F",0.5,"Email metrics problems (open rate, click-to-open, CTR, bounce)",""],
+ ["law-3","law","F",1.5,"Law · Stocks: shares (nominal vs bearer, indivisible), founders' shares, bonds + bondholder rights (types of shares: very important)","Book, ~5 pages"]]],
+["2027-01-09","Digital Mkt final 9–11",[
+ ["dgm-f9","dgm","F",1.5,"Final · L9: web team roles, development life cycle, testing, hosting (virtual, dedicated, cloud, co-located)","36 slides"],
+ ["dgm-f10","dgm","F",2,"Final · L10–11: site organisation (shallow / deep, 7 ± 2, three-click rule), navigation, layout (ice / jello / liquid), text, graphics, accessibility, shopping cart","74 slides"],
+ ["dgm-fp","dgm","F",2,"Practice tab · Digital Marketing final set + the sample questions inside the lecture slides",""]],
+ "Early night: the midterm starts 08:30."],
+["2027-01-10","Exam day (morning)",[
+ ["dgm-x0","dgm","M",0.5,"07:15 flash review: persona template, segmentation types, ad formats",""],
+ ["law-4","law","F",1,"Evening, light: Law · shareholder rights, preferential & dividend shares, proxy rules (very important)","Book, ~3 pages"]]],
+["2027-01-11","Law day",[
+ ["law-5","law","F",1.5,"Law · Board of directors (≥ 3, 3-year term, first board 5 years, qualification shares, casting vote, liability) + auditor","Book, ~6 pages"],
+ ["law-6","law","F",1.25,"Law · General assemblies: founders / ordinary / extraordinary, quorum ¼ vs ½, majorities, second meeting within 30 days (last tutorial's slide)","Book, ~4 pages"],
+ ["law-7","law","F",1,"Law · Distribution of dividends + JSC termination + partnerships limited by shares","Book, ~3 pages"],
+ ["law-p","law","F",1.5,"Practice tab · Law MCQ + 2 essays timed",""]]],
+["2027-01-12","Exam day",[
+ ["law-x0","law","F",1.5,"Morning: the very-important list once more (SPC, share types, shareholder rights, dividends, termination, quorum)",""],
+ ["law-x1","law","F",0.75,"One essay timed (20 min), then compare with the model answer",""]]]
+];
+// Practice: c, k(F/M), ty(mcq/tf/open), q, o, a, x, tag
+const Q=[
+// ---------- AI midterm: exact past questions ----------
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q1b (exact)",q:`The table is the transitions matrix r(1) of a Markov model:<table><tr><th></th><th>A</th><th>B</th><th>C</th></tr><tr><th>A</th><td>0.2</td><td>0.1</td><td>0.7</td></tr><tr><th>B</th><td>0.5</td><td>0</td><td>0.5</td></tr><tr><th>C</th><td>0.01</td><td>0.09</td><td>0.9</td></tr></table>Calculate: 1) P<sub>BB</sub> 2) r(0) 3) r(2) 4) r<sub>CA</sub>(3)`,
+ a:`1) P<sub>BB</sub> = 0.<br>2) r(0) = identity matrix (1 on the diagonal, 0 elsewhere).<br>3) r(2) = r(1)² = [[0.097, 0.083, 0.82], [0.105, 0.095, 0.80], [0.056, 0.082, 0.862]].<br>4) r<sub>CA</sub>(3) = Σ<sub>k</sub> r<sub>Ck</sub>(2)·P<sub>kA</sub> = 0.056(0.2) + 0.082(0.5) + 0.862(0.01) = <b>0.0608</b>.<br>Your paper wrote 0.01 × 0.2 × 0.2: that is one single path. r(n) must sum every path of length 3.`},
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q1d (exact)",q:`Construct the Markov model for this transitions matrix r(1):<table><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr><tr><th>A</th><td>0</td><td>0.1</td><td>0.4</td><td>0.5</td><td>0</td></tr><tr><th>B</th><td>0.5</td><td>0.5</td><td>0</td><td>0</td><td>0</td></tr><tr><th>C</th><td>0.01</td><td>0.09</td><td>0.3</td><td>0.6</td><td>0</td></tr><tr><th>D</th><td>0.2</td><td>0.2</td><td>0.2</td><td>0.4</td><td>0</td></tr><tr><th>E</th><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr></table>`,
+ a:`Draw 5 nodes and one arrow per non-zero entry, labelled with its probability: A→B 0.1, A→C 0.4, A→D 0.5; B→A 0.5, B→B 0.5 (self-loop); C→A 0.01, C→B 0.09, C→C 0.3, C→D 0.6; D→A, D→B, D→C 0.2 each, D→D 0.4; E→E 1.<br>Check every row sums to 1 before drawing. Note that E only loops to itself and nothing enters it: an isolated absorbing state. Zero entries get no arrow.`},
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q2a (exact)",q:`Calculate the Pearson correlation:<table><tr><th>x</th><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>2</td><td>3</td><td>3</td><td>3</td></tr><tr><th>y</th><td>2</td><td>2</td><td>2</td><td>2</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td></tr></table>`,
+ a:`x̄ = 2, ȳ = 17/9 ≈ 1.889. Σ(x−x̄)² = 6, Σ(y−ȳ)² ≈ 0.889.<br>The only y that differs (y = 1) sits at x = 2, where x − x̄ = 0, so every product (x−x̄)(y−ȳ) cancels: Σ = 0.<br><b>r = 0</b>. A trap question: check the numerator before grinding the denominator.`},
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q2b (exact)",q:`<table><tr><th>Out</th><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>−1</td><td>−1</td><td>−1</td><td>−1</td></tr><tr><th>O1</th><td>1</td><td>−1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>−1</td><td>1</td><td>−1</td><td>1</td></tr><tr><th>O2</th><td>1</td><td>1</td><td>−1</td><td>−1</td><td>−1</td><td>1</td><td>−1</td><td>1</td><td>−1</td><td>−1</td></tr></table>Calculate each model's error rate and the significance of the difference, with q = (E1+E2)/2 and T = |E1−E2| / √(q(1−q)(2/n)).`,
+ a:`O1 errors at positions 2, 8, 10 → E1 = 3/10 = 0.3. O2 errors at 3, 4, 5, 8 → E2 = 0.4.<br>q = 0.35; T = 0.1 / √(0.35 × 0.65 × 0.2) = 0.1 / 0.2133 = <b>0.469</b>.<br>T is below 2, so the difference is <b>not</b> 95% significant (lecture 2: significant only if T ≥ 2).`},
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q3 (exact)",q:`Network: input x goes to three branches, x×(−3)+1.3, x×2+3, x×(−2)+3.6, each through f(x), then ×0.3, ×0.2, ×0.5 and summed into y.<br>f₁(x) = ln(1+eˣ); f₂(x) = eˣ/(1+eˣ). Fill the predicted y for x = 0, 0.2, 0.4, 0.6, 0.8, 1 with each function, compare with observed 0, 1, 0, 1, 0, 1 using SSR, and state which function is better.`,
+ a:`f₁ (softplus) y: 2.886, 2.638, 2.417, 2.229, 2.072, 1.944 → SSR ≈ 23.54.<br>f₂ (sigmoid) y: 0.913, 0.874, 0.825, 0.769, 0.713, 0.661 → SSR ≈ 2.21.<br><b>f₂ is better</b> (lower SSR).<br>Your paper filled each branch separately (0.46 is only 0.3 × ln(1+e^1.3)). y is the SUM of all three weighted branches.`},
+{c:"ai",k:"M",ty:"open",tag:"Past midterm · Q4 (exact)",q:`Network: x₁, x₂ feed L via x₁w₁+b₁ and x₂w₃+b₃; M via x₁w₂+b₂ and x₂w₄+b₄. L and M are ln(1+eˣ). L→N via w₅,b₅ and M→N via w₆,b₆; N = ln(1+eˣ). y₁ = N·w₇+b₇, y₂ = N·w₈+b₈. Given dSoft+/dx = f′(x)e^{f(x)}/(1+e^{f(x)}), define dP<sub>M</sub>/dw₁, dP<sub>L</sub>/dw₁, dP<sub>M</sub>/db₆, dP<sub>y1</sub>/dw₅, dP<sub>y2</sub>/dw₁.`,
+ a:`Let s<sub>L</sub> = x₁w₁+b₁+x₂w₃+b₃, s<sub>N</sub> = P<sub>L</sub>w₅+b₅+P<sub>M</sub>w₆+b₆, σ(s) = eˢ/(1+eˢ).<br>• dP<sub>M</sub>/dw₁ = <b>0</b> (w₁ does not reach M).<br>• dP<sub>L</sub>/dw₁ = x₁·σ(s<sub>L</sub>).<br>• dP<sub>M</sub>/db₆ = <b>0</b> (b₆ comes after M).<br>• dP<sub>y1</sub>/dw₅ = w₇·σ(s<sub>N</sub>)·P<sub>L</sub>.<br>• dP<sub>y2</sub>/dw₁ = w₈·σ(s<sub>N</sub>)·w₅·σ(s<sub>L</sub>)·x₁.<br>Two of five are zero: always trace which path the weight lies on first.`},
+// ---------- AI final ----------
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"In a first-order Markov model, P(X₂ = 1 | X₁ = 2, X₀ = 1) = P₂₁.",a:true,x:"True. The future depends only on the present state (X₁ = 2), so the earlier X₀ drops out (PS5)."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"r_ij(0) = P_ij.",a:false,x:"False. r_ij(0) = 1 if i = j, else 0 (identity). r_ij(1) = P_ij."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"An HMM can be built from transition probabilities alone.",a:false,x:"False. It needs start probabilities π, transitions A between hidden states, and emissions θ from hidden to observed states."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"In the lecture's SVM rule, w and b are updated only when yᵢ(w·xᵢ − b) ≥ 1.",a:false,x:"False. ≥ 1 means the condition holds and nothing changes. The update happens when the condition is false (below 1)."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"The kernel trick requires mapping the whole dataset into the higher dimension before training.",a:false,x:"False. The kernel k(x, x′) scores similarity directly, so no explicit transformation of the data is needed."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"With an RBF kernel, a larger γ lets distant points influence the classification more.",a:false,x:"False. k = e^(−γ‖x−x′‖²): larger γ makes it decay faster, so only very close points matter."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"In a 2D feature space, the SVM decision boundary is a line.",a:true,x:"True. The hyperplane has one dimension fewer than the space it lies in (lecture 8)."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"Two users with no co-rated items have cosine similarity 0.",a:true,x:"True. The numerator sums products over common items only, so it is 0 (PS9: Sim(U1, U6) = 0)."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"Softmax can return a negative probability when a logit is negative.",a:false,x:"False. eᶻ is always positive, so every softmax output lies in (0, 1) and they sum to 1."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"Doubling the sequence length doubles the attention-score entries per head.",a:false,x:"False. Entries = T², so doubling T multiplies them by 4 (PS11: 64² → 128² is 4×)."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"During training, a decoder-only model lets position t attend to positions after t.",a:false,x:"False. Causal masking sets future scores to −∞ before softmax, giving them zero weight."},
+{c:"ai",k:"F",ty:"tf",tag:"T/F + justify",q:"Lower perplexity indicates a better next-token fit on a comparable test set.",a:true,x:"True. PPL = e^L, and lower cross-entropy L means lower perplexity."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · Markov",q:"P = [[0.7, 0.3], [0.4, 0.6]]. Find r(2), r₁₂(3) and π.",a:"r(2) = [[0.61, 0.39], [0.52, 0.48]].<br>r₁₂(3) = r₁₁(2)P₁₂ + r₁₂(2)P₂₂ = 0.61(0.3) + 0.39(0.6) = <b>0.417</b>.<br>π: rows of Pⁿ converge to [0.571, 0.429] (= 4/7, 3/7)."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · HMM (PS6 numbers)",q:"Using PS6: π = [0.3826, 0.4136, 0.2038], A = [[0.5, 0.4, 0.1], [0.3, 0.3, 0.4], [0.33, 0.67, 0]], emissions state1 a 0.5 / b 0.5, state2 a 0.3 / b 0.7, state3 a 0.67 / b 0.33. Find P(1→a, 2→b, 2→b).",a:"π₁·P(a|1)·P₁₂·P(b|2)·P₂₂·P(b|2) = 0.3826 × 0.5 × 0.4 × 0.7 × 0.3 × 0.7 = <b>0.01125</b>."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · SVM iterations",q:"X = {1, 4}, y = {−1, 1}, α = 0.5, w = 0.5, b = 0.5. Use w ← w + α((w + xᵢ)/2)yᵢ and b ← b − αyᵢ when yᵢ(wxᵢ − b) is below 1. Perform the first two iterations.",a:"Iter 1: (1, −1): −1(0.5 − 0.5) = 0 → update: w = 0.125, b = 1.0. (4, 1): 1(0.5 − 1) = −0.5 → update: w = 1.156, b = 0.5.<br>Iter 2: (1, −1): −1(1.156 − 0.5) = −0.656 → update: w = 0.617, b = 1.0. (4, 1): 4(0.617) − 1 = 1.469 ≥ 1 → no change.<br>After iteration 2: <b>w ≈ 0.617, b = 1.0</b>. (It converges at w ≈ 0.7575, b = 2.0 in iteration 7.)"},
+{c:"ai",k:"F",ty:"open",tag:"Problem · RBF kernel",q:"X = {−3, −1, 0, 2, 4, 5}, y = {1, −1, −1, −1, 1, 1}, k = e^(−γ(x−x′)²), γ = 1. Classify x = 3.",a:"k values: −3 → 0, −1 → 0, 0 → 0.0001, 2 → 0.368, 4 → 0.368, 5 → 0.018.<br>The two largest kernels tie (2 is class −1, 4 is class +1), so <b>no classification is possible</b>: change γ, as in PS8."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · collaborative filtering",q:"U1: I1 = 5, I2 = 3, I3 = 4. U2: I1 = 4, I3 = 5, I4 = 2. U3: I2 = 4, I3 = 2, I4 = 5. Using cosine similarity (common items on top, full norms below), predict U1's rating for I4 from U2 and U3.",a:"Sim(U1, U2) = (20 + 20)/(√50·√45) = 0.843. Sim(U1, U3) = (12 + 8)/(√50·√45) = 0.422.<br>R̂ = (2 × 0.843 + 5 × 0.422)/(0.843 + 0.422) = <b>3.0</b>."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · features + MSE",q:"User features U1 = [0.2, 0.5], U2 = [0.6, 0.1]; item features I1 = [3, 1], I2 = [2, 4]. Actual R = [[1, 3], [2, 1]]. Compute R̂ and the MSE.",a:"R̂ = [[1.1, 2.4], [1.9, 1.6]]. Squared errors: 0.01, 0.36, 0.01, 0.36. MSE = 0.74/4 = <b>0.185</b>."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · softmax, CE, perplexity",q:"Logits z = [1, 0, −1] for (cat, dog, car). Find the probabilities, the greedy choice, the loss if dog is correct, and the perplexity for L = 1.5 nats.",a:"eᶻ = [2.718, 1, 0.368], sum 4.086 → p = [0.665, 0.245, 0.090]. Greedy picks <b>cat</b>. Loss = −ln 0.245 = <b>1.408</b>. PPL = e^1.5 = <b>4.48</b>."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · attention",q:"q = [0, 1], k₁ = [1, 0], k₂ = [1, 1], v₁ = [4, 0], v₂ = [0, 8], d_k = 2. Compute the scaled scores, weights and output.",a:"q·k = [0, 1] → scaled [0, 0.707]. Softmax → α = [0.330, 0.670]. o = 0.330[4, 0] + 0.670[0, 8] = <b>[1.32, 5.36]</b>."},
+{c:"ai",k:"F",ty:"open",tag:"Problem · shapes + context",q:"B = 4, T = 10, d_model = 12, h = 3. Give d_k, the score-tensor shape and its entries. Separately: a 128-token window with a 100-token prompt: what answer budget fits?",a:"d_k = 12/3 = 4. Scores [4, 3, 10, 10] → 4 × 3 × 100 = <b>1,200</b> entries. Answer budget = 128 − 100 = <b>28</b> tokens."},
+// ---------- Info Sec midterm ----------
+{c:"is",k:"M",ty:"open",tag:"Your missed midterm question (decrypt)",q:"A block cipher is chained as Cᵢ = Pᵢ₋₁ ⊕ E_K(Pᵢ ⊕ Cᵢ₋₁), with P₀, C₀ public IVs. (1) Derive the decryption equation. (2) If Cⱼ is damaged, which plaintext blocks decrypt wrongly? (3) Can encryption/decryption run in parallel? (4) Error recovery and self-synchronisation?",a:"(1) Cᵢ ⊕ Pᵢ₋₁ = E_K(Pᵢ ⊕ Cᵢ₋₁) → D_K(Cᵢ ⊕ Pᵢ₋₁) = Pᵢ ⊕ Cᵢ₋₁ → <b>Pᵢ = Cᵢ₋₁ ⊕ D_K(Cᵢ ⊕ Pᵢ₋₁)</b>.<br>(2) Pⱼ and every block after it: each step needs the previous plaintext, so the error propagates.<br>(3) Neither: encryption needs Cᵢ₋₁, decryption needs Pᵢ₋₁.<br>(4) One error corrupts the current and all later blocks; a dropped block stops decryption of what follows, so it is <b>not</b> self-synchronising.<br>Practise the derivation with XOR both sides, then apply D_K: that step is where decrypt differs from encrypt."},
+{c:"is",k:"M",ty:"open",tag:"Tutorial 4 style",q:"For CFB mode: write the encryption and decryption in protocol notation, and comment on parallelisation, error propagation and self-synchronisation.",a:"Encrypt: Cᵢ = {Cᵢ₋₁}_K ⊕ Pᵢ (C₀ = IV). Decrypt: Pᵢ = {Cᵢ₋₁}_K ⊕ Cᵢ (uses the encryption function, not D).<br>Encryption is sequential; decryption is parallelisable. A bit error affects the current and the next block. CFB is self-synchronising after a dropped block."},
+{c:"is",k:"M",ty:"open",tag:"Tutorial 4 · exam question",q:"A messaging app uses a synchronous stream cipher with the IV fixed at 0 for every message in a session. Show how ciphertexts C1, C2 leak plaintext.",a:"Same key + same IV → same keystream K. C1 ⊕ C2 = (P1 ⊕ K) ⊕ (P2 ⊕ K) = P1 ⊕ P2.<br>Guess part of P1 (G); C1 ⊕ C2 ⊕ G = P2 when G is right. Extend the guess character by character until both messages read as text. No key brute-forcing needed."},
+{c:"is",k:"M",ty:"mcq",tag:"Confusion vs diffusion",q:"A 128-bit block cipher has strong S-boxes. Flipping one plaintext bit changes only 3 of 128 ciphertext bits. Which property is weakest?",o:["Confusion","Diffusion","Both","Neither"],a:1,x:"Diffusion spreads one plaintext bit's influence across many ciphertext bits; about half should flip."},
+{c:"is",k:"M",ty:"mcq",tag:"Confusion vs diffusion",q:"Ciphertext bit i depends only on key bits 8i to 8i+7, so a 64-bit key falls 8 bits at a time. Which property is weakest?",o:["Confusion","Diffusion","Neither"],a:0,x:"Confusion hides the key–ciphertext relationship; here each output bit maps to a small key chunk."},
+{c:"is",k:"M",ty:"mcq",tag:"Confusion vs diffusion",q:"C = K·P with a secret invertible matrix K is broken with Gaussian elimination from known pairs. Which is correct?",o:["Diffusion only is missing","Both are missing","Neither is missing","Confusion only is missing"],a:3,x:"A dense matrix mixes plaintext (diffusion), but the relation is linear, so the key is solvable: no confusion."},
+{c:"is",k:"M",ty:"mcq",tag:"DES",q:"Which pairing describes the DES round function f?",o:["S-boxes give confusion; expansion and P-box give diffusion","S-boxes give diffusion; expansion and P-box give confusion","S-boxes give confusion; XOR with the subkey gives diffusion","All parts give only confusion"],a:0,x:"Non-linear S-boxes = confusion; expansion and permutation spread bits = diffusion."},
+{c:"is",k:"M",ty:"mcq",tag:"Modes",q:"A file with a repeated 16-byte header is encrypted in ECB; identical ciphertext blocks appear. Which property fails at the whole-message level?",o:["Diffusion","Confusion","Integrity","Availability"],a:0,x:"ECB encrypts equal blocks to equal outputs, so patterns are not spread across the message."},
+{c:"is",k:"M",ty:"mcq",tag:"Saltzer & Schroeder",q:"\"Base access decisions on permission rather than exclusion; the default is lack of access.\" Which principle?",o:["Complete mediation","Fail-safe defaults","Least privilege","Open design"],a:1,x:"Fail-safe defaults: deny unless explicitly allowed."},
+{c:"is",k:"M",ty:"mcq",tag:"Saltzer & Schroeder",q:"A bank vault needs two officers' keys to open. Which principle?",o:["Separation of privilege","Least common mechanism","Economy of mechanism","Psychological acceptability"],a:0,x:"Two independent conditions must be met before access."},
+{c:"is",k:"M",ty:"mcq",tag:"Saltzer & Schroeder",q:"Every access to every object is checked for authority, not just the first one. Which principle?",o:["Open design","Complete mediation","Fail-safe defaults","Least privilege"],a:1,x:"Complete mediation: no cached trust."},
+{c:"is",k:"M",ty:"mcq",tag:"Access control",q:"A hospital lets access depend on role, department, time of day and device location together. Which model fits?",o:["DAC","MAC","RBAC","ABAC"],a:3,x:"Several attributes (subject, resource, environment) combined = ABAC."},
+{c:"is",k:"M",ty:"open",tag:"Data at rest (extra Qs)",q:"A company's AWS S3 bucket of customer records is readable by anyone online. Name the type of data at rest and the main risk.",a:"Cloud storage; weak identity and access management (misconfigured access policy)."},
+{c:"is",k:"M",ty:"open",tag:"Physical security (extra Qs)",q:"A company has outside-visible CCTV, motion sensors and card-reader logs, but no locked server room, no guards and no incident procedure. Which two methods are weak, and one control for each?",a:"Prevent: a locked, access-restricted server room (or biometric entry). Respond: incident reporting and escalation procedures, or security staff who intervene. (Deter and detect are already covered.)"},
+{c:"is",k:"M",ty:"mcq",tag:"Encryption level",q:"A web app encrypts user data with its own code and keys before sending it to the database. Which level?",o:["Disk-level, hardware","File-level","Database-level, column","Database-level, application"],a:3,x:"The application controls keys and logic, so a compromised DB only sees ciphertext."},
+// ---------- Info Sec final ----------
+{c:"is",k:"F",ty:"open",tag:"Scenario · state + user",q:"A clinic nurse uploads patient files from a laptop to the cloud backup over café Wi-Fi; an attacker on the same network wants to read them. What state is the data in, who is the threat, and which control answers the question asked (confidentiality)?",a:"Data in transit; the threat is an on-path attacker on the local network. Control: an encrypted channel (TLS, or a VPN tunnel). Hashing alone gives integrity, not confidentiality, so it does not answer this question."},
+{c:"is",k:"F",ty:"mcq",tag:"Hash properties",q:"A vendor publishes a software file and its hash. Which property stops an attacker holding the original from making a malicious file with the same hash?",o:["Preimage resistance","Second preimage resistance","Collision resistance","Confidentiality"],a:1,x:"Given m, it's hard to find m′ ≠ m with H(m) = H(m′) (Tutorial 5)."},
+{c:"is",k:"F",ty:"mcq",tag:"Hash properties",q:"A leaked database of password hashes cannot be reversed into passwords because of…",o:["Collision resistance","Second preimage resistance","Preimage resistance","Key rotation"],a:2,x:"Given h, it's hard to find m with H(m) = h (Tutorial 8)."},
+{c:"is",k:"F",ty:"open",tag:"MDC / MAC / signature",q:"What does each provide: MDC, MAC, digital signature?",a:"MDC: integrity only. MAC (h = H(k, M), e.g. HMAC, CBC-MAC): integrity + authentication. Digital signature: integrity + authentication + non-repudiation. None gives confidentiality; encrypt separately for that."},
+{c:"is",k:"F",ty:"open",tag:"Diffie–Hellman",q:"p = 23, g = 5, Alice picks x = 6, Bob picks y = 15. Compute P, Q and the shared secret. Then explain the man-in-the-middle weakness.",a:"P = 5⁶ mod 23 = 8; Q = 5¹⁵ mod 23 = 19; secret = 19⁶ mod 23 = 8¹⁵ mod 23 = <b>2</b>.<br>DH does not authenticate the other party, so Eve can run one exchange with each side and relay. Fix: authenticate the exchange (certificates / signatures)."},
+{c:"is",k:"F",ty:"mcq",tag:"PKI",q:"Which entity verifies that an applicant really owns www.example.com before a certificate is issued?",o:["CA","RA","VA","OCSP responder"],a:1,x:"The Registration Authority vets identity and approves requests; the CA signs; the VA answers revocation status."},
+{c:"is",k:"F",ty:"mcq",tag:"IPSec",q:"A branch office needs confidentiality of the payload across the internet. Which IPSec component?",o:["AH","ESP","IKE alone","OCSP"],a:1,x:"ESP encrypts; AH gives integrity and authentication only."},
+{c:"is",k:"F",ty:"open",tag:"Scenario · network",q:"Users on one office subnet suddenly send gateway traffic to an unknown MAC address. Name the attack, why it works, and three defenses.",a:"ARP poisoning: ARP is stateless and hosts accept unsolicited (gratuitous) replies. Defenses: static ARP entries for critical hosts, Dynamic ARP Inspection (with DHCP snooping), port security, detection tools, VLAN segmentation."},
+{c:"is",k:"F",ty:"mcq",tag:"DoS",q:"How do SYN cookies defend against SYN flooding?",o:["They encrypt the handshake","The server keeps no state until a valid ACK returns ISNs = H(addresses, ports, rand)","They block all spoofed IPs","They shorten DNS TTLs"],a:1,x:"No half-open entry is stored, so the queue can't be exhausted."},
+{c:"is",k:"F",ty:"tf",tag:"T/F",q:"Measured boot blocks an unsigned bootloader from running.",a:false,x:"False. Secure boot blocks; measured boot only records hashes into TPM PCRs as a tamper-evident log."},
+{c:"is",k:"F",ty:"tf",tag:"T/F",q:"Knowing a WPA2-PSK / WPA3 Wi-Fi password is generally enough to decrypt another user's traffic.",a:false,x:"False. Per-client session keys are derived during authentication."},
+{c:"is",k:"F",ty:"tf",tag:"T/F",q:"Updating the secure boot db requires a signature from the KEK.",a:true,x:"True. db/dbx updates need the KEK; KEK updates need the PK."},
+{c:"is",k:"F",ty:"open",tag:"Scenario · data in use",q:"A cloud customer fears a rogue hypervisor admin reading a VM's RAM while it runs. Which data state, and which controls fit?",a:"Data in use. Per-VM memory encryption (AMD SEV, Intel TDX) or a TEE. TLS (in transit) and disk encryption (at rest) don't answer this question."},
+{c:"is",k:"F",ty:"mcq",tag:"TPM",q:"A BitLocker drive is moved to another PC. Why can't it be unlocked automatically?",o:["The TPM's PCR values differ, so it won't unseal the key","The FVEK is deleted on removal","Secure boot erases the drive","OCSP revokes the drive"],a:0,x:"Keys are sealed to specific PCR values."},
+{c:"is",k:"F",ty:"mcq",tag:"DLP",q:"An employee copies the client list to a personal USB drive before resigning. Classify it and pick the DLP component that stops it.",o:["Leakage · network DLP","Exfiltration · endpoint DLP","Loss · storage DLP","Leakage · policy server"],a:1,x:"Intentional = exfiltration; USB blocking runs on the device = endpoint DLP."},
+{c:"is",k:"F",ty:"open",tag:"Tutorial 8 style",q:"Why should a server not let the client send a pre-hashed password, and why is bcrypt preferred over SHA-256 for storage?",a:"A client-side hash becomes the password itself (pass-the-hash): steal it, replay it. Hash on the server with a per-user salt. SHA-256 is designed to be fast, so GPUs test billions of guesses a second; bcrypt / Argon2id / PBKDF2 are deliberately slow."},
+{c:"is",k:"F",ty:"mcq",tag:"EtM vs MtE",q:"Which order prevents padding-oracle attacks by rejecting tampered messages before decryption?",o:["MAC-then-Encrypt","Encrypt-then-MAC","Encrypt only","Hash-then-sign"],a:1,x:"The receiver verifies the MAC over the ciphertext first."},
+{c:"is",k:"F",ty:"mcq",tag:"Insider threat",q:"No single admin may both approve and execute a key export. Which control?",o:["MFA","Separation of duties","Audit logging","Sandboxing"],a:1,x:"Critical tasks are split across people."},
+// ---------- Data Mining ----------
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"kNN is an eager learner: it builds its model during training.\"",a:false,x:"Disagree. kNN is lazy: it stores the training data and computes distances only when a test tuple arrives (less training time, more prediction time)."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"k = 1 gives the smoothest kNN decision boundary.\"",a:false,x:"Disagree. k = 1 is highly overfitted; very large k (e.g. 80) underfits. Choose a moderate, usually odd k."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"Accuracy is the best metric for a cancer dataset with 300 positives among 10,000 patients.\"",a:false,x:"Disagree. Classes are imbalanced: 96.4% accuracy hid a 30% sensitivity in lecture 7. Use sensitivity (recall) and specificity."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"A lift of 0.8 means the model beats random selection.\"",a:false,x:"Disagree. Lift between 0 and 1 means random selection is better; above 1 the model is better; 3+ is very good."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"k-means always reaches the global minimum WSS.\"",a:false,x:"Disagree. It converges to a local optimum that depends on the initial centroids; run several starts."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"A silhouette coefficient of −0.4 indicates good clustering.\"",a:false,x:"Disagree. Negative s(x) means a(x) > b(x): points are closer to other clusters. Near 1 is good."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"Cosine similarity suits documents because it accounts for document length.\"",a:false,x:"Disagree on the reason: cosine ignores magnitude (length) and compares the keyword distribution."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"If {Bread, Milk} is infrequent, {Bread, Milk, Diaper} can still be frequent.\"",a:false,x:"Disagree. Apriori property: every superset of an infrequent itemset is infrequent, so it is pruned before scanning."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"confidence(A ⇒ B) = support(A ∪ B) / support(B).\"",a:false,x:"Disagree. Divide by support(A): confidence = P(B | A)."},
+{c:"dmn",k:"F",ty:"tf",tag:"Comment on correctness",q:"\"Asymmetric binary dissimilarity counts attributes where both objects are 0.\"",a:false,x:"Disagree. Asymmetric d = (r + s)/(q + r + s) ignores t; symmetric uses q + r + s + t."},
+{c:"dmn",k:"F",ty:"mcq",tag:"MCQ",q:"Chebyshev distance between (7, 10, 77, 99) and (90, 11, 24, 77)?",o:["53","83","159","22"],a:1,x:"Max absolute difference: |7 − 90| = 83."},
+{c:"dmn",k:"F",ty:"mcq",tag:"MCQ",q:"Clusters are concave and the data has outliers. Which method?",o:["k-means","Agglomerative single-link","DBSCAN","k-modes"],a:2,x:"Density-based methods find arbitrary shapes and leave outliers unclustered."},
+{c:"dmn",k:"F",ty:"mcq",tag:"MCQ",q:"With d items, how many candidate itemsets does brute force consider?",o:["d²","2ᵈ","d!","dC2"],a:1,x:"The full lattice has 2ᵈ itemsets."},
+{c:"dmn",k:"F",ty:"open",tag:"Fill in the blanks",q:"(a) Similarity from distance: S = ____. (b) An ROC curve plots ____ against ____; an AUC of ____ means a perfect model. (c) Euclidean and Manhattan are Minkowski with h = ____ and ____.",a:"(a) 1/(1 + D) (or 1 − D when D is normalised). (b) TPR (sensitivity) vs FPR; 1.0 (the diagonal ≈ 0.5). (c) 2 and 1."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · kNN",q:"New applicant: age 30, income 50 (k$). Training: (25, 40, No), (36, 60, Yes), (45, 80, Yes), (20, 20, No), (32, 52, Yes), (50, 30, No). Use Euclidean distance without normalising. Classify with k = 1 and k = 3.",a:"Distances: (32,52) 2.83 Yes; (25,40) 11.18 No; (36,60) 11.66 Yes; (50,30) 28.28; (20,20) 31.62; (45,80) 33.54.<br>k = 1 → <b>Yes</b>. k = 3 → Yes, No, Yes → <b>Yes</b>.<br>Comment: income and age have different ranges, so normalise in practice."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · confusion matrix",q:"TP = 80, FN = 20, FP = 30, TN = 870. Compute accuracy, error rate, precision, recall, specificity, F1 and lift.",a:"Accuracy 0.95; error 0.05; precision 80/110 = 0.727; recall 0.80; specificity 870/900 = 0.967; F1 = 2PR/(P + R) = 0.762.<br>Lift = precision / (positives / all) = 0.727 / 0.10 = <b>7.27</b>."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · k-means",q:"Points 1(1,1), 2(2,1), 3(4,3), 4(5,4), 5(1,2), 6(4,5). k = 2, initial centroids = points 1 and 3. Do one assignment + update, and give each cluster's WSS.",a:"C1 = {1, 2, 5}, C2 = {3, 4, 6}. New centroids: C1 (1.33, 1.33), C2 (4.33, 4.00). WSS: C1 = 1.33, C2 = 2.67 (total 4.0)."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · proximity",q:"(a) Asymmetric binary: A = 1 0 1 1 0 0, B = 1 1 0 1 0 0. Find d and Jaccard. (b) Cosine of (2, 0, 1, 3) and (1, 1, 0, 2). (c) Euclidean, Manhattan, Chebyshev for (1, 5, 2) and (4, 1, 2).",a:"(a) q = 2, r = 1, s = 1, t = 2 → d = 2/4 = 0.5, Jaccard = 0.5 (symmetric d would be 2/6 = 0.33).<br>(b) 8 / (3.742 × 2.449) = <b>0.873</b>.<br>(c) 5, 7, 4."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · Apriori",q:"T1 {Bread, Milk}, T2 {Bread, Diaper, Beer, Eggs}, T3 {Milk, Diaper, Beer, Cola}, T4 {Bread, Milk, Diaper, Beer}, T5 {Bread, Milk, Diaper, Cola}. Min support count 3. Find L1, L2, and the confidence of Diaper ⇒ Beer and Beer ⇒ Diaper.",a:"L1: Bread 4, Milk 4, Diaper 4, Beer 3 (Cola 2, Eggs 1 pruned).<br>L2: {Bread, Milk} 3, {Bread, Diaper} 3, {Milk, Diaper} 3, {Beer, Diaper} 3.<br>L3 candidates are all below 3, so stop.<br>conf(Diaper ⇒ Beer) = 3/4 = 75%; conf(Beer ⇒ Diaper) = 3/3 = 100%."},
+{c:"dmn",k:"F",ty:"open",tag:"Problem · Naïve Bayes",q:"Binarized multinomial NB with +1 smoothing. Training: \"good fun good\" pos, \"fun plot\" pos, \"boring plot bad\" neg. Classify \"good boring good\".",a:"V = {good, fun, plot, boring, bad}, |V| = 5. Binarize each review: pos text = good, fun, fun, plot (n = 4); neg n = 3. Test words (binarized): good, boring.<br>pos: 2/3 × (1+1)/9 × (0+1)/9 = 0.0165. neg: 1/3 × 1/8 × 2/8 = 0.0104.<br>→ <b>pos</b>."},
+{c:"dmn",k:"F",ty:"open",tag:"Analytical case",q:"A telecom company wants to (1) predict which customers will churn, (2) find natural customer segments for offers, (3) learn which add-ons are bought together. Map each goal to a strategy, technique and an algorithm from the course, and name one evaluation measure each.",a:"(1) Supervised classification, e.g. kNN or decision tree; evaluate with sensitivity/specificity (churners are the rare class) and lift. (2) Unsupervised clustering, k-means (or DBSCAN with odd shapes / outliers); evaluate with WSS/elbow and silhouette. (3) Market basket analysis, association rules with Apriori; evaluate with support and confidence."},
+// ---------- Data Mining past midterm (exact wording) ----------
+...[
+ ["A very popular unsupervised learning technique is linear regression.",false,"Disagree. Linear regression is supervised (estimation of a numeric dependent variable from labelled data). A popular unsupervised technique is clustering, e.g. k-means. (Your answer was right but too short: always add the correction.)"],
+ ["CRISP-DM and KDD are examples of data mining algorithms for classification.",false,"Disagree. They are data-mining process models / methodologies (business understanding → data preparation → modelling → evaluation → deployment). Classification algorithms are e.g. C4.5 (information gain), Naïve Bayes, kNN."],
+ ["Classification is used in supervised machine learning.",true,"Agree. A model learns from labelled training data to predict a categorical DEPENDENT (target) variable from the INDEPENDENT variables, e.g. a decision tree predicting loan default yes/no. Your answer swapped independent and dependent."],
+ ["The Gradient Descent is an example of a popular decision tree algorithm.",false,"Disagree. Gradient descent is an optimisation algorithm used to fit linear regression (estimation). A decision tree algorithm is C4.5 / ID3 using information gain."],
+ ["The mean can be used as a missing value imputation technique.",true,"Agree. Replace missing numeric values with the attribute mean (or the class mean); median is safer with outliers, mode for categorical attributes."],
+ ["An example of structured data are free-text files.",false,"Disagree. Free text is unstructured. Structured data sits in a fixed schema, e.g. relational tables or spreadsheets. (You answered Agree: this one cost a mark.)"],
+ ["Scatterplot is good for visualising and comparing categorical data.",false,"Disagree. Scatterplots show the relationship between two numerical variables; categorical data suits bar charts."],
+ ["Association rule mining is a common data mining technique for market basket analysis.",true,"Agree. e.g. Apriori finds rules like {Bread} ⇒ {Milk} with support and confidence for cross-selling and shelf layout."],
+ ["Pearson Correlation computation assumes non-linear relationships between the variables; and that the variables are normally distributed.",false,"Disagree. Pearson measures LINEAR relationships (the normality part is fine); it misses non-linear associations and says nothing about causation."],
+ ["Clustering machine learning algorithms only assume the presence of dependent variables.",false,"Disagree. Clustering is unsupervised: there is no dependent (target) variable, only independent variables."],
+ ["To explore multidimensional summarised data about business measurements, we can use OLAP techniques.",true,"Agree. OLAP cubes let you roll up, drill down, slice and dice KPIs across dimensions such as time, region and product."],
+ ["Outliers help create better linear regression models.",false,"Disagree. Least-squares fitting is sensitive to outliers: they pull the line and distort it, so detect and treat them first."],
+ ["Schema matching is an example of a data reduction technique.",false,"Disagree. Schema matching belongs to data integration (matching attributes across sources). Data reduction is e.g. attribute selection, PCA, sampling or aggregation."],
+ ["Most of the time spent in any data-mining project is consumed in the model-building step.",false,"Disagree. Most time goes to data understanding and preparation (cleaning, integration, transformation)."],
+ ["The aim of the Information Gain algorithm is to create splits in the dataset that lead to heterogeneous class distributions for each node.",false,"Disagree. It aims for HOMOGENEOUS (pure) nodes: lowest entropy, highest information gain."]
+].map(([q,a,x],i)=>({c:"dmn",k:"P",ty:"tf",tag:"Past midterm Q"+(i+1)+" · comment on correctness",q,a,x})),
+{c:"dmn",k:"P",ty:"open",tag:"Past midterm Q16–20 · fill in the gaps",q:"16) ____ is the set of activities for finding hidden patterns and unknown information in business data.<br>17) Data used to build a supervised data mining model are called ____ data.<br>18) Applying a data mining supervised-learning model on new data with unknown outcome is called ____.<br>19) ____ is a data instance that is significantly different from all other instances in the database.<br>20) ____ is a data transformation technique to convert a continuous variable to a categorical variable.",a:"16) Data mining. 17) Training. 18) Prediction (scoring the model on new data). 19) Outlier. 20) Discretisation (binning)."},
+...[
+ ["In a Decision tree, non-terminal nodes represent tests on:",["The input consisting of dependent variables","The input consisting of independent variables","The output consisting of independent variables","The output consisting of dependent variables"],1,"Internal nodes test input (independent) attributes; leaves hold the dependent class."],
+ ["When creating decision tree classifiers, we always select the independent variable at each split that leads to:",["The lowest information gain and highest entropy","The highest information gain and lowest entropy","The lowest information gain and lowest entropy","The highest information gain and highest entropy"],1,"High gain = the biggest drop in entropy = purer nodes."],
+ ["To simplify a decision tree, we can use which type of technique:",["Data reduction","Data transformation","Expectation minimization","Pruning"],3,"Pruning removes branches that overfit."],
+ ["Which of the following will cause problems with most classification and regression algorithms:",["Missing values","Low dimensionality","Low correlation between independent variables","None of the above"],0,"Most algorithms can't handle missing values without imputation. Low correlation BETWEEN independent variables is actually desirable (high correlation, multicollinearity, is the problem). You circled C."],
+ ["Which of the following is an example of a supervised learning algorithm:",["Least-squares fitting","Information gain C4.5","Naïve Bayes","All of the above"],3,"Least squares (regression), C4.5 (decision tree) and Naïve Bayes all learn from labelled data."],
+ ["A company wants to discover the groups of customers they have based on their demographic / profile data. Which data mining technique should they use:",["Clustering","Logistic regression","Principal Component Analysis","None of the above"],0,"Unknown groups, no target variable → clustering (customer segmentation)."],
+ ["Boxplots are a good way to investigate:",["Outliers, median, interquartile range","Outliers, least-square errors, correlation","least-square errors, mean, range","None of the above"],0,"A boxplot shows the median, quartiles (IQR) and outliers."],
+ ["To view KPIs at a more detailed level, we can use the following OLAP operation:",["Flex up","Make down","Slip across","Drill down"],3,"Drill down = more detail; roll up = more summary."],
+ ["Data quality assessment includes the following factors:",["Accuracy, Cleanliness, Sufficiency, Prosperity","Accuracy, Cleanliness, Interpretability, Liquidity","Completeness, Interpretability, Consistency, Believability","None of the above"],2,"Textbook data-quality dimensions: accuracy, completeness, consistency, timeliness, believability, interpretability."],
+ ["What are the different types of data sampling available for data pre-processing:",["Standard, Equal, Interval","Ratio, Equal, Interval","Stratified, Randomized, Verified","None of the above"],3,"Textbook sampling types: simple random (with / without replacement), cluster and stratified. 'Verified' isn't one, so C fails. Check this against your lecture slide on sampling."]
+].map(([q,o,a,x],i)=>({c:"dmn",k:"P",ty:"mcq",tag:"Past midterm Q"+(i+21)+" · MCQ",q,o,a,x})),
+// ---------- OB ----------
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"A flight attendant hides anger and fakes a smile for a rude passenger. This is…",o:["Deep acting","Surface acting","Emotional contagion","Affective events"],a:1,x:"Surface acting hides felt emotions; deep acting changes inner feelings to match display rules."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"In Herzberg's theory, pay and company policy are…",o:["Motivators that cause satisfaction","Hygiene factors that prevent dissatisfaction","Higher-order needs","Expectancy factors"],a:1,x:"Hygiene factors are extrinsic."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"An employee blocked from growth focuses harder on socialising at work. Which ERG principle?",o:["Satisfaction-progression","Frustration-regression","Satisfaction-strengthening","Equity sensitivity"],a:1,x:"A blocked higher need makes the person fall back to a lower one."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"In Vroom's theory, if good performance never leads to a reward, which link is zero?",o:["Expectancy","Instrumentality","Valence","Equity"],a:1,x:"Instrumentality is performance → reward; any zero link makes motivation zero."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"A temporary team does little until the halfway point, then bursts into activity. Which model?",o:["Tuckman's five stages","Punctuated-equilibrium","Social facilitation","Groupshift"],a:1,x:"Gersick: inertia, transition at the halfway point, inertia, acceleration at the deadline."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"A team with a strong leader through whom every message passes uses which network?",o:["Chain","Wheel","All-channel","Grapevine"],a:1,x:"The wheel has one central hub."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"Fiedler's situational factors are…",o:["Ability and willingness","Leader-member relations, task structure, position power","Environmental and subordinate factors","Initiating structure and consideration"],a:1,x:"Ability/willingness belong to SLT; environmental/subordinate to path-goal."},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"The most common type of trust, based on predictability from experience, is…",o:["Deterrence-based","Knowledge-based","Identification-based","Contingent"],a:1,x:""},
+{c:"ob",k:"F",ty:"mcq",tag:"MCQ",q:"Office politics and unclear responsibilities are…",o:["Challenge stressors","Hindrance stressors","Resources","Personal sources"],a:1,x:"Hindrance stressors keep you from your goals; workload and time urgency are challenge stressors."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"Moods are more intense and shorter than emotions.",a:false,x:"False: emotions are intense and brief; moods are weaker, longer, often with no clear cause."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"All task groups are command groups.",a:false,x:"False: all command groups are task groups, not the other way round."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"Trait theories predict leadership effectiveness better than leader emergence.",a:false,x:"False: traits predict emergence, not effectiveness."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"Absenteeism and errors are forms of covert resistance to change.",a:true,x:"True; strikes and sabotage are overt."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"Contingent reward and management by exception describe transformational leaders.",a:false,x:"False: they are transactional behaviours."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"McClelland's three needs form a hierarchy.",a:false,x:"False: all are present and independent, with no hierarchy."},
+{c:"ob",k:"F",ty:"tf",tag:"T/F",q:"Moderate stress can boost performance.",a:true,x:"True: not all stress is bad."},
+{c:"ob",k:"F",ty:"open",tag:"Mini scenario",q:"Nour earns the same as Karim but works longer hours on harder projects. After learning his salary she takes longer breaks. Explain using equity theory, naming her referent and two likely reactions.",a:"She compares her outcome/input ratio with a referent, other-inside (Karim). Her ratio is lower → under-rewarded → anger. Reactions: reduce inputs (longer breaks, less effort), ask for more outcomes, distort perceptions, change referent, or leave. She is likely equity-sensitive or entitled."},
+{c:"ob",k:"F",ty:"open",tag:"Mini scenario",q:"A new 5-person project team argues about who should lead in week 2; by week 4 they share expectations and work smoothly. Name the stages and give one thing the manager could do in the first.",a:"Tuckman: forming → storming (week 2, conflict over control) → norming (week 4, cohesion) → performing; adjourning at the end. In storming: clarify roles and goals, set ground rules, facilitate conflict openly."},
+{c:"ob",k:"F",ty:"open",tag:"Case · essay",q:"An Egyptian fintech is moving all staff to a new AI-based workflow. Employees fear job loss; absenteeism and errors rise; the CEO plans to announce the change by email only. (a) Which change model would you use and how? (b) Identify the resistance type and two tactics. (c) Which leadership style fits, and why? (d) How should communication change?",a:"(a) Lewin: unfreeze (explain why), move (training, pilots), refreeze (new routines, rewards); or Kotter's 8 steps from urgency and a guiding coalition. (b) Covert resistance; education & communication, participation, support (training); coercion only as last resort. (c) Transformational: inspire beyond self-interest; build knowledge- and identification-based trust. (d) Email alone is a lean channel: use rich channels (meetings, Q&A) for an emotional, ambiguous message; explain decisions and timetables to reduce grapevine rumours; encourage upward communication."},
+// ---------- Digital Marketing midterm ----------
+{c:"dgm",k:"M",ty:"open",tag:"Your midterm question type",q:"A new pet supplies shop opens in New Cairo. Suggest two content types it should use and why.",a:"Any two from lecture 4's list, matched to the case: e.g. short videos (pet-care tips, shareable on social), blog/articles (SEO for searches like 'travel with pets'), testimonials or customer stories (trust), infographics, e-newsletter (retention), webinars, case studies, podcasts. Always justify each with the audience and goal."},
+{c:"dgm",k:"M",ty:"open",tag:"Your midterm question type",q:"Name two segmentation types the shop could use, with an example of each.",a:"Geographic (New Cairo residents within delivery range), demographic (age, income, family), psychographic (lifestyle: pet owners who travel), behavioural (repeat buyers of premium food), benefit (seeking convenience vs price). Pick two and give a concrete example."},
+{c:"dgm",k:"M",ty:"open",tag:"Your midterm question type",q:"Create a customer persona for the shop.",a:"Use the lecture structure (like 'Mike'): name, age, family, location, job, income, interests/hobbies, pain points, channels used, how the brand helps. E.g. Salma, 41, two kids, lives in New Cairo, works in banking, owns a dog, travels on weekends, short on time, uses Instagram and WhatsApp, pain point: finding travel-safe pet supplies quickly. How we help: same-day delivery + travel kits."},
+{c:"dgm",k:"M",ty:"mcq",tag:"Bonus type · ad formats",q:"An ad runs as a tall banner down the right side of a news homepage. Which format?",o:["Leaderboard","Skyscraper","MPU","Island"],a:1,x:"Leaderboards sit at the top, MPUs are expandable mid-page units, skyscrapers run left/right, islands are small static niches, and a roadblock combines several formats from one advertiser."},
+{c:"dgm",k:"M",ty:"mcq",tag:"Ad types",q:"You browse an organic dog-food site, buy nothing, then see its ads on a news site after a real-time auction. This is…",o:["Native advertising","Programmatic re-marketing","Online PR","SEO"],a:1,x:"Real-time bidding serves display ads to previous visitors."},
+{c:"dgm",k:"M",ty:"mcq",tag:"Frameworks",q:"'Increase new visits per month by 5%' belongs to which RACE stage?",o:["Reach","Act","Convert","Engage"],a:0,x:"Reach = build awareness and visits; Act = leads; Convert = sales; Engage = loyalty."},
+{c:"dgm",k:"M",ty:"mcq",tag:"Frameworks",q:"In SOSTAC, 'which action plans are required?' is…",o:["Strategy","Tactics","Actions","Control"],a:2,x:""},
+{c:"dgm",k:"M",ty:"tf",tag:"T/F with correction",q:"Paid listings take longer to show results than organic listings.",a:false,x:"False: paid listings give immediate traffic; organic (SEO) results take time but build long-term authority."},
+// ---------- Digital Marketing final ----------
+{c:"dgm",k:"F",ty:"open",tag:"Problem solving · email metrics",q:"An email goes to 2,000 subscribers; 40 bounce. 600 unique opens, 900 total opens, 150 unique clicks, 12 unsubscribes. Compute the bounce rate, open rate (on delivered), and click-to-open rate.",a:"Delivered = 1,960. Bounce rate = 40/2,000 = 2%. Open rate = 600/1,960 = 30.6%. Click-to-open = unique clicks / unique opens = 150/600 = 25%. (Total opens 900 count repeat opens, so don't use them for rates.) Show the formula with each answer."},
+{c:"dgm",k:"F",ty:"tf",tag:"T/F with correction",q:"For B2C email, the recommended send window is 9:00 to 17:00 on weekdays.",a:false,x:"False: B2C is 17:00–21:00; B2B is Tue–Thu 10:00–12:00 and 14:00–16:00."},
+{c:"dgm",k:"F",ty:"tf",tag:"T/F with correction",q:"A hard bounce happens when the recipient's inbox is full.",a:false,x:"False: a full inbox is a soft (temporary) bounce; hard bounces are permanent (invalid address or blocked server)."},
+{c:"dgm",k:"F",ty:"tf",tag:"T/F with correction",q:"Buying an email list of every law firm is a quick, acceptable way to grow subscribers.",a:false,x:"False: don't buy or share lists; recipients haven't opted in, which risks spam flags and blacklisting."},
+{c:"dgm",k:"F",ty:"mcq",tag:"MCQ",q:"The three key players in social media are…",o:["Users, advertisers, social platforms","Brands, agencies, influencers","Users, search engines, ESPs","Creators, editors, listeners"],a:0,x:"The advertiser pays the platform's costs to reach users."},
+{c:"dgm",k:"F",ty:"mcq",tag:"MCQ",q:"A web page visitor should reach any page within three links. This is the…",o:["7 ± 2 principle","Three-click rule","Proximity principle","Jello design"],a:1,x:"7 ± 2 is about chunking navigation links; the three-click rule guards against too-deep hierarchies."},
+{c:"dgm",k:"F",ty:"mcq",tag:"MCQ",q:"A layout fixed at 960 px and anchored to the left margin is…",o:["Liquid","Jello","Ice","Responsive grid"],a:2,x:"Ice = fixed, left; jello = centred, fixed or % width; liquid = fills the window."},
+{c:"dgm",k:"F",ty:"mcq",tag:"MCQ",q:"Your company buys its own server and installs it in a provider's rack, sharing their bandwidth. This is…",o:["Virtual hosting","Dedicated hosting","Co-located hosting","Cloud hosting"],a:2,x:"Dedicated = renting the provider's machine; co-location = your machine, their rack."},
+{c:"dgm",k:"F",ty:"mcq",tag:"MCQ",q:"Which web team role clarifies the site's mission, functionality and navigation?",o:["Content manager","Information architect","Network administrator","Copy writer"],a:1,x:""},
+{c:"dgm",k:"F",ty:"open",tag:"Short case",q:"A bakery's site uses images for all navigation, red/green colour codes for 'in stock', and an autoplay flashing banner. List the problems and fixes.",a:"Image-only navigation → add plain-text links in the footer and alt text (visual impairment, accessibility). Colour-only status → add text/icons (colour blindness). Flashing animation → remove or slow it (photosensitive epilepsy, load time). Also keep images small for speed, SEO and mobile data."},
+{c:"dgm",k:"F",ty:"open",tag:"Short case",q:"A B2B software firm wants to start social media marketing. Which content would you plan and how would you measure it?",a:"B2B content: industry updates, education, community, testimonials, infographics, short videos; think P2P. Follow the 5 steps (understand your fit, content planning, scheduling, platform specificity, action plan); LinkedIn is the core channel. Measure with SMART goals and platform analytics: LinkedIn follower trends, demographics (seniority), competitor comparison."},
+// ---------- Law ----------
+{c:"law",k:"F",ty:"mcq",tag:"Very important · BoD",q:"The term of membership on a JSC board of directors is…",o:["One year","Three years, but five for the first board appointed by the constituent GA","Five years for all boards","Until the company's term ends"],a:1,x:""},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · quorum",q:"An extraordinary GA's first meeting is valid if attended by shareholders representing at least…",o:["One quarter of the capital","Half of the capital","Two thirds of the capital","5% of the capital"],a:1,x:"Second meeting (within 30 days) needs at least one quarter. Ordinary GA: ¼ (statute may raise it to at most ½); its second meeting is valid at any attendance."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · quorum",q:"Which decision needs three quarters of the shares represented at the extraordinary GA?",o:["Extending the company's term","Adding activities related to the main object","Increasing the capital or issuing preferential shares","Approving the budget"],a:2,x:"¾: increase/decrease capital, dissolve before term, change object, merge, issue preferential shares. Other statute amendments: ⅔. Budget approval is ordinary GA by absolute majority."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · SPC",q:"The minimum capital of a Sole Person Company today is…",o:["EGP 50,000","EGP 1,000 (PM decision 2928 of 2022)","EGP 250,000","No minimum"],a:1,x:"Originally EGP 50,000 under the executive regulations, and it must be paid in full at establishment."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · SPC",q:"Which is NOT prohibited for a Sole Person Company?",o:["Founding another SPC","Public subscription","Concluding agreements between the founder and the company without compromising financial separation","Banking or insurance activities"],a:2,x:"Prohibited: another SPC, public subscription, tradable shares, borrowing by issuing securities, insurance/banking/savings/deposits."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · types of shares",q:"Founders' shares…",o:["Have a nominal value and form part of capital","Have no nominal value, are granted for moral rights, and entitle only to a share of profit","Give the right to vote in the GA","Are loans to the company"],a:1,x:"e.g. a government concession, patent or trade name. Holders may examine the books but cannot vote or take part in GA deliberations."},
+{c:"law",k:"F",ty:"mcq",tag:"Shares rules",q:"Bearer shares in a JSC may not exceed…",o:["10% of all shares","25% of all shares","50% of all shares","There is no limit"],a:1,x:"Fully paid in cash and without votes in the GA. Nominal value is between EGP 1 and 1,000."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · dividends",q:"Deductions to the legal reserve stop when the reserve reaches…",o:["10% of net profit","Half of the issued capital","The authorised capital","Total annual wages"],a:1,x:"At least 5% of net profit goes to the legal reserve until it equals ½ the issued capital."},
+{c:"law",k:"F",ty:"mcq",tag:"Bonds",q:"A bondholder may…",o:["Vote in the GA","Examine the company's books","Claim the bond's value and its coupon (interest)","Give directives to the board"],a:2,x:"A bondholder is a creditor with no management rights; bonds need GA approval after the capital is fully paid."},
+{c:"law",k:"F",ty:"mcq",tag:"Very important · termination",q:"Many JSC statutes provide for termination before term when the company loses…",o:["10% of its capital","Half of its capital, unless the extraordinary GA decides otherwise","All shareholders but one","Its auditor"],a:1,x:"Termination also by end of term, fulfilling the object, merger, or a GA decision (no unanimity needed)."},
+{c:"law",k:"F",ty:"mcq",tag:"BoD",q:"A board vote is tied. What happens?",o:["The motion fails","The chairman casts the deciding vote","The GA decides","The managing director decides"],a:1,x:""},
+{c:"law",k:"F",ty:"open",tag:"Essay · very important",q:"Discuss the rights of the shareholder in a joint stock company.",a:"Structure: (1) pecuniary rights: liability limited to the value of shares; a share of profits; restitution of the share's value on liquidation; disposal (transfer) of shares, through the stock exchange for listed shares (nominal by entry in the company's books, bearer by handing over), and the statute may organise but not deprive this right. (2) Management rights: attend the GA in person or by written proxy to a fellow shareholder; vote (advance agreements binding a vote are null); discuss and question the board on its report, budget and P&L; challenge GA decisions violating the law or statute. (3) Equality per class: equal nominal shares give equal rights, but preferential shares (priority in profit, liquidation or votes; issue needs ¾ of the extraordinary GA) and dividend shares exist. (4) The extraordinary GA cannot increase shareholders' obligations or harm their basic rights."},
+{c:"law",k:"F",ty:"open",tag:"Essay · very important",q:"Explain how a JSC's net profit is distributed.",a:"Net profit = revenue minus expenses and charges, per the budget and P&L. (1) ≥ 5% to the legal reserve until it equals ½ the issued capital (resumes if it falls). Employees get 10% of net profit in cash, capped at total annual wages. (2) ≥ 5% as a first portion to shareholders (on paid-up value) and employees; not carried over if a year can't pay it. (3) At most 10% of the balance to the board. (4) The balance: additional dividend, carried forward, an extraordinary reserve or extraordinary depreciation, on the board's proposal. Paid within one month of GA approval. Founders' shares: at most 10% of net profit after reserves and the 5% first portion."}
+];
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const nice=s=>{const d=parse(s);return DN[d.getDay()]+" "+d.getDate()+" "+MN[d.getMonth()]};
+const pill=c=>`<span class="pill" style="background:${C[c].col}">${C[c].s}</span>`;
+const KN={F:"Final",M:"Midterm",B:"Final + midterm"};
+const ALL=P.flatMap(([d,,it])=>it.map(t=>({d,id:t[0],c:t[1],k:t[2],h:t[3],t:t[4],b:t[5]})));
+Q.forEach((q,i)=>q.id=q.c+"-"+q.k+"-"+i);
+
+let S={done:{},prac:{}};
+try{const r=JSON.parse(localStorage.getItem("finalsHQ")||"null");if(r&&r.done)S=r}catch(e){}
+let dbDoc=null,dbReady=false,tmr=null;
+function save(){
+ try{localStorage.setItem("finalsHQ",JSON.stringify(S))}catch(e){}
+ if(dbDoc&&dbReady){clearTimeout(tmr);tmr=setTimeout(()=>dbDoc.set(JSON.parse(JSON.stringify(S))).catch(()=>{}),700)}
+}
+
+const today=ymd(new Date());
+function examsOn(d){return EX.filter(e=>e.d===d)}
+
+function renderBars(){
+ const keys=Object.keys(C);
+ $("#bars").innerHTML=keys.map(c=>{
+  const f=ALL.filter(t=>t.c===c&&t.k!=="M"), m=ALL.filter(t=>t.c===c&&t.k!=="F");
+  const pct=a=>{const tot=a.reduce((s,t)=>s+t.h,0),dn=a.filter(t=>S.done[t.id]).reduce((s,t)=>s+t.h,0);return tot?Math.round(dn/tot*100):0};
+  const pf=pct(f), pm=C[c].sc?pct(m):null;
+  return `<div class="pb"><div class="h"><span>${C[c].n} · final</span><span>${pf}%</span></div><div class="trk"><i style="width:${pf}%"></i></div>${pm===null?"":`<div class="h" style="margin-top:8px"><span>Second-chance midterm</span><span>${pm}%</span></div><div class="trk mt"><i style="width:${pm}%"></i></div>`}</div>`}).join("");
+}
+function renderNext(){
+ const now=new Date();
+ const nx=EX.map(e=>({...e,dt:new Date(parse(e.d).getTime()+(+e.s.slice(0,2))*36e5+(+e.s.slice(3))*6e4)})).find(e=>e.dt>now);
+ if(!nx){$("#next").innerHTML="<small>All exams</small><b>Done 🎓</b>";return}
+ const ms=nx.dt-now, dd=Math.floor(ms/864e5), hh=Math.floor(ms%864e5/36e5);
+ $("#next").innerHTML=`<small>Next exam · ${C[nx.c].n} ${nx.k.toLowerCase()}</small><b>${dd} d ${hh} h</b><small>${nice(nx.d)}, ${nx.t}</small>`;
+}
+function taskHTML(t){
+ const on=!!S.done[t.id];
+ return `<div class="task ${on?"done":""}"><div><div class="tt">${t.t}</div><div class="meta">${pill(t.c)}${KN[t.k]}${t.b?" · "+t.b:""}</div></div><div class="act"><span class="hrs">${t.h} h</span><button class="chk ${on?"on":""}" data-id="${t.id}" aria-pressed="${on}">${on?"✓ Done":"Mark done"}</button></div></div>`;
+}
+function dayBlock(d,lbl,items,note,big){
+ const hrs=items.reduce((s,t)=>s+t[3],0), ex=examsOn(d);
+ const lvl=hrs<=3?"light":hrs<=5.25?"steady":"full";
+ const dn=items.filter(t=>S.done[t[0]]).length, all=dn===items.length, dh=items.filter(t=>S.done[t[0]]).reduce((s,t)=>s+t[3],0), pc=hrs?Math.round(dh/hrs*100):0;
+ return `${big?`<div class="dayhead"><h2>${nice(d)}</h2></div>`:""}<div class="load"><span>${dh} of ${hrs} h done (${pc}%) · ${lvl} day · ${dn}/${items.length} tasks</span><span class="trk" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pc}%"></i></span><button class="dayall" data-day="${d}">${all?"Undo day":"Mark whole day done"}</button></div>
+ ${ex.map(e=>`<div class="exam"><span>📝</span><div><b>${C[e.c].n} · ${e.k}</b><br>${e.t}</div></div>`).join("")}
+ ${items.map(t=>taskHTML({id:t[0],c:t[1],k:t[2],h:t[3],t:t[4],b:t[5]})).join("")}
+ ${note?`<div class="note">${note}</div>`:""}`;
+}
+let viewDay=null;
+function renderToday(){
+ let idx=P.findIndex(p=>p[0]===(viewDay||today));
+ let pre="";
+ if(idx<0){ if((viewDay||today)<P[0][0]){idx=0;pre=`<div class="note" style="margin:0 0 14px">The plan starts tomorrow. Tonight: nothing heavy. Open Info Sec lecture 5 so tomorrow starts warm.</div>`} else {idx=P.length-1} }
+ const[d,lbl,items,note]=P[idx]; viewDay=d;
+ $("#todayCard").innerHTML=`<div class="dayhead"><h2>${d===today?"Today · ":""}${nice(d)}</h2><div class="btns"><button class="b2" id="pv" ${idx===0?"disabled":""}>← Prev</button><button class="b2" id="tdy">Today</button><button class="b2" id="nxd" ${idx===P.length-1?"disabled":""}>Next →</button></div></div><p style="margin:-6px 0 6px;color:var(--mute);font-weight:600">${lbl}</p>${pre}${dayBlock(d,lbl,items,note)}`;
+ $("#pv").onclick=()=>{viewDay=P[idx-1][0];renderToday()};
+ $("#nxd").onclick=()=>{viewDay=P[idx+1][0];renderToday()};
+ $("#tdy").onclick=()=>{viewDay=null;renderToday()};
+ const late=ALL.filter(t=>t.d<today&&!S.done[t.id]);
+ $("#catchup").innerHTML=`<h3>Catch-up</h3>${late.length?`<p style="margin:0 0 8px;font-size:14px;color:var(--mute)">Unticked blocks from earlier days. Fold one into a light evening or an exam morning; skip anything whose exam has passed.</p>`+late.map(taskHTML).join(""):`<p style="margin:0;color:var(--mute)">Nothing overdue. Keep it that way: tick blocks as you finish them.</p>`}`;
+ $("#rules").innerHTML=`<h3>How this plan stays achievable</h3>
+ <div class="mini">About 5 h of focused work a day, in blocks of 0.5–3 h sized by slide count and how much calculation each lecture has.</div>
+ <div class="mini">One main subject per day; side blocks are lighter subjects (OB) or early starts on calculation-heavy ones (AI, Data Mining) so the 2–3 day gaps between exams are enough.</div>
+ <div class="mini">Exam days only hold a morning review and a light evening block.</div>
+ <div class="mini">Hours are estimates. If a block takes longer, finish it, then trim the practice block that day instead of pushing everything back.</div>`;
+}
+function renderPlan(){
+ $("#planList").innerHTML=P.map(([d,lbl,items,note])=>`<div class="card dayrow ${d===today?"today":""}" id="d${d}"><h3>${nice(d)} <small>${lbl}</small></h3>${dayBlock(d,lbl,items,note)}</div>`).join("");
+}
+function month(el,y,m){
+ const first=new Date(y,m,1), n=new Date(y,m+1,0).getDate();
+ let h=`<h3>${["January","February","March","April","May","June","July","August","September","October","November","December"][m]} ${y}</h3><div class="cg">`+DN.map(x=>`<div class="wd">${x[0]}${x[1]}</div>`).join("")+"<div></div>".repeat(first.getDay());
+ for(let i=1;i<=n;i++){
+  const d=y+"-"+pad(m+1)+"-"+pad(i), ex=examsOn(d), pl=P.find(p=>p[0]===d);
+  const main=pl?pl[2].reduce((a,t)=>{a[t[1]]=(a[t[1]]||0)+t[3];return a},{}):null;
+  const mc=main?Object.entries(main).sort((a,b)=>b[1]-a[1])[0][0]:null;
+  h+=ex.length?`<button class="cd ex ${d===today?"td":""}" data-d="${d}" aria-label="${nice(d)}: exam">${i}</button>`:`<div class="cd ${pl?"study":""} ${d<today?"past":""} ${d===today?"td":""}" style="${mc?`--dot:${C[mc].col}`:""}">${i}</div>`;
+ }
+ el.innerHTML=h+"</div>";
+}
+function renderCal(){
+ month($("#m1"),2026,11);month($("#m2"),2027,0);
+ const t0=parse(today);
+ $("#cdl").innerHTML=Object.keys(C).map(c=>{const e=EX.filter(x=>x.c===c);const dd=Math.round((parse(e[0].d)-t0)/864e5);return `<div><span class="pill" style="background:${C[c].col}">${C[c].s}</span><b>${dd>0?dd+" days":dd===0?"Today":"Done"}</b><small>${nice(e[0].d)} · ${e.map(x=>x.t).join(" & ")}</small></div>`}).join("");
+}
+function showDay(d){
+ $$(".cd.ex").forEach(b=>b.classList.toggle("sel",b.dataset.d===d));
+ const ex=examsOn(d), dd=Math.round((parse(d)-parse(today))/864e5);
+ $("#calInfo").innerHTML=`<h3 style="font-size:22px">${nice(d)} · ${dd>0?dd+" days left":dd===0?"today":"passed"}</h3>`+ex.map(e=>`<div class="exam"><span>📝</span><div><b>${C[e.c].n} (${C[e.c].code}) · ${e.k}</b><br>${e.t} · ${e.k==="Final"?C[e.c].fin:C[e.c].mt}</div></div>`).join("")+`<div class="note">${C[ex[0].c].flag}</div>`;
+}
+let pc="all",pk="all";
+function renderPractice(){
+ const cs=[["all","All"],...Object.keys(C).map(c=>[c,C[c].s])];
+ $("#pc").innerHTML=cs.map(([k,l])=>`<button data-pc="${k}" class="${pc===k?"on":""}">${l}</button>`).join("");
+ $("#pk").innerHTML=[["all","Everything"],["F","Final style"],["M","Second-chance midterm"],["P","Past papers (format practice)"]].map(([k,l])=>`<button data-pk="${k}" class="${pk===k?"on":""}">${l}</button>`).join("");
+ const list=Q.filter(q=>(pc==="all"||q.c===pc)&&(pk==="all"||q.k===pk));
+ const notes={dmn:"Your Data Mining midterm (pages 2–6) is under Past papers, word for word. It covers lectures 1–6, so use it for the final's format (comment on correctness, fill in the gaps, MCQ), not its content. Answers come from standard course content because lectures 1–6 weren't in your files. Your last PA's Problem 4 is still missing: send it and I'll add it.",is:"Your midterm voice notes couldn't be transcribed here, so the midterm set is rebuilt from your text notes, the tutorials and the Extra Questions sheet. Type out the questions you remember and I'll add them exactly.",dgm:"The midterm set follows the question types you described; the exact case text wasn't in the files. Send the paper or a photo and I'll add it word for word.",ai:"The past-midterm questions below are copied from your photos (pages 3, 5, 6, 7, 8, 9). Photos of the other pages would complete the set.",law:"Essay questions use the topics your notes flag as very important."};
+ $("#qlist").innerHTML=(pc!=="all"&&notes[pc]?`<div class="note" style="margin:0 0 6px">${notes[pc]}</div>`:"")+(list.length?list.map(q=>{
+  const st=S.prac[q.id];
+  let body="";
+  if(q.ty==="mcq") body=`<div class="opts">${q.o.map((o,i)=>`<button data-q="${q.id}" data-i="${i}" class="${st!==undefined&&i===q.a?"r":""} ${st&&st.p===i&&i!==q.a?"w":""}">${o}</button>`).join("")}</div>`;
+  if(q.ty==="tf") body=`<div class="opts" style="grid-template-columns:1fr 1fr">${[true,false].map(v=>`<button data-q="${q.id}" data-v="${v}" class="${st!==undefined&&v===q.a?"r":""} ${st&&st.p===v&&v!==q.a?"w":""}">${v?"True / agree":"False / disagree"}</button>`).join("")}</div>`;
+  if(q.ty==="open") body=`<div class="self"><button class="b1" data-show="${q.id}">Show model answer</button><button class="g ${st&&st.r===1?"on":""}" data-self="${q.id}" data-r="1">I got it</button><button class="m ${st&&st.r===0?"on":""}" data-self="${q.id}" data-r="0">I missed it</button></div>`;
+  const ans=q.ty==="open"?q.a:q.x;
+  return `<div class="q"><div class="qh">${pill(q.c)}<span>${q.k==="M"?"Midterm":q.k==="P"?"Past paper":"Final"} · ${q.tag}</span>${st?`<span>${st.r?"✓ right":"✗ review"}</span>`:""}</div><div class="qt">${q.q}</div>${body}<div class="ans ${st&&q.ty!=="open"?"on":""}" id="a-${q.id}">${ans||""}</div></div>`}).join(""):"<p>No questions in this filter yet.</p>");
+ const done=Object.values(S.prac), r=done.filter(x=>x.r).length;
+ $("#score").textContent=done.length?`${r} of ${done.length} right so far`:"";
+}
+function renderCourses(){
+ $("#clist").innerHTML=Object.keys(C).map(c=>{const o=C[c],e=EX.filter(x=>x.c===c);
+  const shades=["#7c3aed","#4f46e5","#2563eb","#0891b2","#c026d3","#db2777"];
+  return `<div class="card course"><h3>${o.n}</h3><div class="code">${o.code} · ${e.map(x=>x.k+" "+nice(x.d)+", "+x.t).join(" · ")}</div>
+  ${o.w?`<div class="wbar">${o.w.map((w,i)=>`<span style="width:${w[1]}%;background:${shades[i]}">${w[1]}%</span>`).join("")}</div><div class="wl">${o.w.map(w=>`<span>${w[0]}</span><b>${w[1]}%</b>`).join("")}</div><div class="meta">Source: ${o.src}</div>`:`<div class="note">Grade split not in the materials sent.</div>`}
+  <dl><dt>Final</dt><dd>${o.fin}</dd>${o.mt?`<dt>Second-chance midterm</dt><dd>${o.mt}</dd>`:""}</dl><div class="flag">${o.flag}</div></div>`}).join("");
+}
+function renderAll(){renderBars();renderNext();renderToday();renderPlan();renderCal();renderPractice();renderCourses()}
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.id){const id=b.dataset.id;S.done[id]=!S.done[id];if(!S.done[id])delete S.done[id];save();renderBars();renderToday();renderPlan();return}
+ if(b.dataset.day){const its=P.find(p=>p[0]===b.dataset.day)[2], all=its.every(t=>S.done[t[0]]);its.forEach(t=>{if(all)delete S.done[t[0]];else S.done[t[0]]=true});save();renderBars();renderToday();renderPlan();return}
+ if(b.dataset.d){showDay(b.dataset.d);return}
+ if(b.dataset.pc){pc=b.dataset.pc;renderPractice();return}
+ if(b.dataset.pk){pk=b.dataset.pk;renderPractice();return}
+ if(b.dataset.show){$("#a-"+b.dataset.show).classList.toggle("on");return}
+ if(b.dataset.self){S.prac[b.dataset.self]={r:+b.dataset.r};save();renderPractice();$("#a-"+b.dataset.self).classList.add("on");return}
+ if(b.dataset.q){const q=Q.find(x=>x.id===b.dataset.q);const p=b.dataset.i!==undefined?+b.dataset.i:b.dataset.v==="true";S.prac[q.id]={p,r:p===q.a?1:0};save();renderPractice();return}
+});
+function route(){
+ const t=(location.hash||"#today").slice(1);
+ const ok=["today","plan","calendar","practice","courses"].includes(t)?t:"today";
+ $$("section.view").forEach(s=>s.classList.toggle("on",s.id==="v-"+ok));
+ $$("nav.tabs a").forEach(a=>a.classList.toggle("on",a.dataset.t===ok));
+ if(ok==="plan"){const el=document.getElementById("d"+today);if(el)setTimeout(()=>el.scrollIntoView({block:"start"}),50)}
+}
+addEventListener("hashchange",route);
+addEventListener("claude:export",e=>e.detail.setRows("#planList",ALL.map(t=>({Date:nice(t.d),Course:C[t.c].n,Exam:KN[t.k],Task:t.t,Hours:t.h,Done:S.done[t.id]?"yes":"no"}))));
+renderAll();route();showDay(EX.find(e=>e.d>=today)?.d||EX[0].d);
+setInterval(renderNext,60000);
+
+(async()=>{
+ try{
+  if(!window.claude?.use)return;
+  const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);
+  if(!db||!user)return;
+  const uid=await user.id(); if(!uid)return;
+  dbDoc=db.doc("data/users/"+uid+"/state");
+  const snap=await dbDoc.get();
+  if(snap.exists){const r=snap.data();S={done:{...(r.done||{}),...S.done},prac:{...(r.prac||{}),...S.prac}};renderAll()}
+  if(snap.exists||!snap.metadata?.fromCache){dbReady=true;$("#sync").textContent="Progress: synced to your account";if(Object.keys(S.done).length||Object.keys(S.prac).length)save()}
+ }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
